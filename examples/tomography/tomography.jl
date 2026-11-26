@@ -23,7 +23,7 @@
 # The scalar models give one field, put in the component of the incident polarization.
 
 using FPSS
-using FFTW: fft, ifft, fftfreq
+using FFTW: fft, ifft, fftfreq, plan_fft!, plan_ifft!
 using LinearAlgebra
 using Printf
 using TOML
@@ -382,28 +382,35 @@ function run_bpm(n, ph, W, N, num; tilted::Bool = false)
     kx, ky = kgrid(W, N)
     kz = sqrt.(complex.(k_medium(ph)^2 .- kx .^ 2 .- ky .^ 2))
     half = dev(Complex{T}.(cis.(kz .* dz ./ 2)))
+    full = dev(Complex{T}.(cis.(kz .* dz)))
     damp = dev(T.(has_absorber(num) ? exp.(-absorber_alpha_map(W, N, num) .* dz) :
                   ones(N, N)))
     obliquity = tilted ? 1 / c : 1.0
     phases = dev(Complex{T}.(cis.(k0 .* (n .- ph.n_medium) .* dz .* obliquity)))
-    P!(E) = (E .= ifft(fft(E) .* half))
-    function pass!(Es, background, order)
-        for k in order
+    # In-place FFT plans and buffers, made before the timing, as the components of FPSS
+    # make theirs at construction; one FFT pair per slice: the half steps of consecutive
+    # slices are merged into full steps
+    pf, pb = plan_fft!(similar(R), (1, 2)), plan_ifft!(similar(R), (1, 2))
+    propagate_step!(E, kernel) = (pf * E; E .*= kernel; pb * E; E)
+    Eb = similar(R)
+    function pass!(Es, background!, order)
+        propagate_step!(Es, half)
+        for (i, k) in enumerate(order)
             ϕ = view(phases, :, :, k)
-            P!(Es)
-            Es .= ϕ .* Es .+ (ϕ .- 1) .* background((k - 0.5) * dz)
+            background!(Eb, (k - 0.5) * dz)
+            @. Es = ϕ * Es + (ϕ - 1) * Eb
             Es .*= damp
-            P!(Es)
+            propagate_step!(Es, i == length(order) ? half : full)
         end
         Es
     end
     Es = zero(R)
     tE, rE = nothing, nothing
     t = @elapsed begin
-        pass!(Es, z -> R .* Complex{T}(cis(kc * z)), 1:nz)
+        pass!(Es, (B, z) -> (B .= R .* Complex{T}(cis(kc * z))), 1:nz)
         if is_mirror(ph)
             Es .*= -1
-            pass!(Es, z -> R .* Complex{T}(-cis(kc * (2L - z))), nz:-1:1)
+            pass!(Es, (B, z) -> (B .= R .* Complex{T}(-cis(kc * (2L - z)))), nz:-1:1)
             # reflected field, the mirror alone included (removed with the others)
             rE = Array(Es) .+ Array(R) .* Complex{T}(-cis(2kc * L))
             tE = fill(ComplexF32(NaN), N, N)
