@@ -1,16 +1,33 @@
 # Gradient of a system by the implicit function theorem. The round trip of propagate is
 # differentiated through the rules of its components (propagate! and propagate_adjoint!,
-# with the activations of the trainable ones), the fixed point it starts from being held
-# constant; apply_implicit adds the dependence of the fixed point on the parameters: the
-# adjoint fixed point, solved with the same solver, sourced by the cotangents of the
-# outputs, and one adjoint round trip from it; nothing without state. Scalar fields only
-# (VectorialBPM has no adjoint).
+# with the activations of the trainable ones); the state arrays carry the cotangents of
+# the stored amplitudes from one adjoint pass to the other. The pullback of
+# apply_implicit, which runs before the one of the round trip, sets them to the adjoint
+# fixed point λ (solved with the same solver, sourced by the cotangents of the outputs):
+# the adjoint round trip then gives, with the cotangents of the outputs and λ for the
+# final state, out_pᴴ·∂out + G_pᴴ·λ, the whole gradient. Nothing to do without state.
+# Scalar fields only (VectorialBPM has no adjoint).
 
 copy_tangent!(dest::AbstractArray, src::AbstractArray) = copyto!(dest, src)
 copy_tangent!(dest::AbstractArray, src) = fill!(dest, 0)
 
-tangent_component(∂u, name::Symbol) = getproperty(∂u, name)
+tangent_component(∂u, name::Symbol) = unthunk(getproperty(∂u, name))
 tangent_component(::AbstractZero, ::Symbol) = ZeroTangent()
+
+# Cotangent of a field as a field of the shape of v: a NamedTuple or a Tangent from the
+# loss (missing or zero components as zero arrays), copied since the adjoints work in
+# place
+cotangent_field(v::AbstractField, ∂v::AbstractField) = ∂v
+
+function cotangent_field(v::AbstractField, ∂v)
+    data, rebuild = Functors.functor(v)
+    names = keys(data)
+    arrays = map(names, values(data)) do name, a
+        c = tangent_component(∂v, name)
+        c isa AbstractArray ? copy(c) : zero(a)
+    end
+    rebuild(NamedTuple{names}(arrays))
+end
 
 function set_adjoint_source!(p::ScalarSource, ∂u)
     copy_tangent!(p.u0.E, tangent_component(∂u, :E))
@@ -24,18 +41,14 @@ function set_adjoint_source!(p::ScalarWaveSource, ∂u)
 end
 
 function ChainRulesCore.rrule(::typeof(apply_implicit), ufr, s, solver; kwargs...)
-    # Without state, the outputs do not depend on a fixed point
-    isempty(s.fp_state) &&
-        return ufr, _ -> (NoTangent(), ZeroTangent(), NoTangent(), NoTangent())
     function pullback(∂u_out)
-        ∂uf, ∂ur = ∂u_out
-        s_in, s_out = s.s_in_adj, s.s_out_adj
-        set_adjoint_source!(s_in, ∂ur)
-        set_adjoint_source!(s_out, ∂uf)
-        fp_state_adj = fp_solve_adjoint!(s, solver; kwargs...)
-        copyto!(s.tmp_state, fp_state_adj)
-        ∂ufr = compute_roundtrip_adjoint!(s, s_in, s_out, s.tmp_state)
-        return NoTangent(), ∂ufr, NoTangent(), NoTangent()
+        isempty(s.fp_state) || begin
+            ∂uf, ∂ur = ∂u_out isa AbstractZero ? (∂u_out, ∂u_out) : ∂u_out
+            set_adjoint_source!(s.s_in_adj, ∂ur)
+            set_adjoint_source!(s.s_out_adj, ∂uf)
+            copyto!(s.tmp_state, fp_solve_adjoint!(s, solver; kwargs...))
+        end
+        return NoTangent(), ZeroTangent(), NoTangent(), NoTangent()
     end
     return ufr, pullback
 end
@@ -72,8 +85,10 @@ end
 function ChainRulesCore.rrule(::typeof(propagate!), u, p::P, direction::Direction
                               ) where {P <: AbstractBidirectionalSource}
     v = propagate!(u, p, direction)
-    pullback(∂v) = (NoTangent(), propagate_adjoint!(∂v, p, direction), NoTangent(),
-                    NoTangent())
+    function pullback(∂v)
+        ∂u = propagate_adjoint!(cotangent_field(v, ∂v), p, direction)
+        return NoTangent(), ∂u, NoTangent(), NoTangent()
+    end
     return v, pullback
 end
 

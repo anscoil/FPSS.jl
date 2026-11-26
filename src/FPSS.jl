@@ -15,7 +15,8 @@ using ComponentArrays: ComponentArray, getdata
 using LinearOperators: LinearOperator
 using Krylov
 import ChainRulesCore
-using ChainRulesCore: @ignore_derivatives, NoTangent, ZeroTangent, AbstractZero, Tangent
+using ChainRulesCore: @ignore_derivatives, NoTangent, ZeroTangent, AbstractZero, Tangent,
+                      unthunk
 using IterativeSolvers: idrs!
 
 include("fields/Fields.jl")
