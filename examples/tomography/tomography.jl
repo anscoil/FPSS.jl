@@ -49,7 +49,7 @@ const SCALAR_MODELS = (:sSN, :T0, :BPM, :BPMt)
 # Phantoms
 # ---------------------------------------------------------------------------------------
 
-struct Sphere
+struct PhantomSphere
     name::String
     c::NTuple{3, Float64}    # center (µm)
     r::Float64               # radius (µm)
@@ -59,7 +59,7 @@ end
 function load_phantom(name)
     d = TOML.parsefile(joinpath(TOMOGRAPHY, "phantoms.toml"))
     opt, p = d["optics"], d[name]
-    spheres = [Sphere(String(s[1]), (Float64(s[2]), Float64(s[3]), Float64(s[4])),
+    spheres = [PhantomSphere(String(s[1]), (Float64(s[2]), Float64(s[3]), Float64(s[4])),
                       Float64(s[5]), Float64(s[6])) for s in p["spheres"]]
     R = maximum(norm(s.c) + s.r for s in spheres)
     margin = Float64(get(get(d, "comparison", Dict()), "margin", 1.0))
