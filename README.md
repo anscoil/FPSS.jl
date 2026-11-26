@@ -61,6 +61,10 @@ by default; a CUDA GPU is used with `DEVICE = :gpu` in their first cell.
    julia --project=examples examples/make_notebooks.jl
    ```
 
+   With `--execute`, the notebooks are also run, and saved with their outputs (from the
+   activated conda environment); names select some of them, e.g.
+   `make_notebooks.jl --execute 00 02`.
+
 5. **Check**: start Jupyter from the activated conda environment, so that the notebooks
    find its Python (or set `FPSS_PYTHON` to the Python to use):
 
