@@ -62,3 +62,60 @@ function scalar_reference_cases(P, Random)
         "neumann" => ref_run(P, system(P.ScalarWaveBPM(u0, d, n, n0)); solver = :neumann),
     )
 end
+
+function ref_vectorial_wave(P, m, ε)
+    x = (0:(REF_N - 1)) .* REF_DS[1]
+    E = ComplexF64[cis(2π * m * xi / (REF_N * REF_DS[1])) for xi in x, _ in 1:REF_N]
+    (P.VectorialField(E, 0.6im .* E, REF_DS, REF_λ, ε), E)
+end
+
+function ref_vectorial_run(P, s; solver = :gmres)
+    out = if solver === :gmres
+        P.propagate(s, P.GmresSolver(s); rtol = 1e-12)
+    else
+        P.fp_solve!(s; itmax = 30)
+        P.propagate(s, nothing)
+    end
+    t, r = out.transmitted, out.reflected
+    (; tEx = copy(t.Ex), tEy = copy(t.Ey), tHx = copy(t.Hx), tHy = copy(t.Hy),
+     rEx = copy(r.Ex), rEy = copy(r.Ey), rHx = copy(r.Hx), rHy = copy(r.Hy))
+end
+
+function vectorial_reference_cases(P, Random)
+    rng = Random.Xoshiro(20261127)
+    εm, nz, d = 1.33^2, 12, 1.2
+    ε = ref_index(rng, 1.36, 0.04, nz) .^ 2
+    εt = [P.ZDecEpsilon(e, 0.02, 0.02, 0.97 * e, 1.02 * e) for e in ε]
+    u0, E = ref_vectorial_wave(P, 1, εm)
+    system(layers...) = P.BidirectionalSystem(P.VectorialSource(u0, εm),
+                                              P.VectorialSource(zero(u0), εm), layers...)
+    run(layer; kw...) = ref_vectorial_run(P, system(layer); kw...)
+    k = 2π / REF_λ * sqrt(εm)
+    kx = 2π / (REF_N * REF_DS[1])
+    # Background of the absorber: the incident plane wave in real space (one order)
+    c(a) = a[2, 1] / REF_N^2
+    bg = [(; Ex = E, Ey = 0.6im .* E, Hx = c(u0.Hx) .* E, Hy = c(u0.Hy) .* E,
+           kz = sqrt(k^2 - kx^2))]
+    xs = (0:(REF_N - 1)) .* REF_DS[1]
+    alpha = [max(0, abs(xi - REF_N * REF_DS[1] / 2) - 1.0) * 4 for xi in xs, _ in 1:REF_N]
+    ε0 = (1.33 + 0.02im)^2
+    Dict(
+        "vbpm" => run(P.VectorialBPM(u0, d, ε, ε0)),
+        "vbpm_symmetric" => run(P.VectorialBPM(u0, d, ε, ε0; symmetric = true)),
+        "vbpm_strang" => run(P.VectorialBPM(u0, d, ε, ε0; strang = true)),
+        "vbpm_step" => run(P.VectorialBPM(u0, d, ε, ε0; step = 3)),
+        "vbpm_interaction" =>
+            run(P.VectorialBPM(u0, d, ε, ε0; step = 3, interaction = true)),
+        "vbpm_kmax" => run(P.VectorialBPM(u0, d, ε, ε0; symmetric = true, kmax = 0.9k)),
+        "vbpm_absorber" => run(P.VectorialBPM(u0, d, ε, ε0; strang = true,
+                                              absorber = (; alpha, background = bg))),
+        "vbpm_tensor" => run(P.VectorialBPM(u0, d, εt, ε0; symmetric = true)),
+        "vchain" => ref_vectorial_run(P, P.BidirectionalSystem(
+            P.VectorialSource(u0, εm), P.VectorialSource(zero(u0), 2.25),
+            P.VectorialPropagator(u0, 0.4, 1.0),
+            P.VectorialBPM(u0, d, ε, ε0; strang = true),
+            P.VectorialPropagator(u0, 0.3, 2.1; stateful = false))),
+        "vneumann" => run(P.VectorialBPM(u0, d, ε, ε0; symmetric = true);
+                          solver = :neumann),
+    )
+end

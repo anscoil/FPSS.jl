@@ -115,6 +115,11 @@ function Mirror(u::ScalarWaveField, medium::Union{Number, ScalarMediumModes} = 1
     Mirror(ScalarMediumModes(u, medium); r)
 end
 
+function Mirror(u::VectorialField, medium::Union{Permittivity, VectorialMediumModes} = 1.0;
+                r::Number = -1)
+    Mirror(VectorialMediumModes(u, medium); r)
+end
+
 # Amplitudes per direction: 1 in scalar, 2 (polarizations) in vectorial
 mode_count(::Type{<:ScalarModeBasis}) = 1
 mode_count(::Type{<:AbstractModeBasis}) = 2

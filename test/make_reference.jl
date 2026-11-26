@@ -7,7 +7,10 @@ using Serialization
 
 include("reference_cases.jl")
 
-path = joinpath(@__DIR__, "data", "scalar_reference.jls")
-mkpath(dirname(path))
-serialize(path, scalar_reference_cases(FluxOptics, Random))
-println("written: ", path)
+for (name, cases) in (("scalar", scalar_reference_cases),
+                      ("vectorial", vectorial_reference_cases))
+    path = joinpath(@__DIR__, "data", "$(name)_reference.jls")
+    mkpath(dirname(path))
+    serialize(path, cases(FluxOptics, Random))
+    println("written: ", path)
+end
