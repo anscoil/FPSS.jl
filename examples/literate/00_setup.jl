@@ -87,10 +87,14 @@ ax = Axis(fig[1, 1]; xlabel = "wavelength (µm)", ylabel = "reflection",
           title = "Slab n = $(slab.n_slab), $(slab.thickness) µm, normal incidence")
 λs = range(0.5, 1.0; length = 400)
 lines!(ax, λs, airy.(λs); color = :gray60, label = "Airy")
-scatter!(ax, wavelengths, R_scalar; marker = :circle, label = "FPSS scalar")
-scatter!(ax, wavelengths, R_te; marker = :xcross, markersize = 12, label = "FPSS vectorial")
-scatter!(ax, ref["wavelengths"], ref["R_TE"]; marker = :rect, color = :transparent,
-         strokewidth = 1, label = "FMMAX")
+# The three agree to 1e-10: hollow markers of different sizes, so that each is visible
+scatter!(ax, wavelengths, R_scalar; marker = :circle, markersize = 16,
+         color = :transparent, strokecolor = :steelblue, strokewidth = 1.5,
+         label = "FPSS scalar")
+scatter!(ax, ref["wavelengths"], ref["R_TE"]; marker = :rect, markersize = 9,
+         color = :transparent, strokecolor = :firebrick, strokewidth = 1.5, label = "FMMAX")
+scatter!(ax, wavelengths, R_te; marker = :cross, markersize = 7, color = :black,
+         label = "FPSS vectorial")
 axislegend(ax; position = :rt)
 fig
 
