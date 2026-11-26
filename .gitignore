@@ -11,3 +11,4 @@ examples/data/
 examples/Manifest.toml
 __pycache__/
 *.ipynb_checkpoints
+examples/*.ipynb
