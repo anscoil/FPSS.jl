@@ -9,3 +9,5 @@ bench/Manifest.toml
 examples/references/ext/
 examples/data/
 examples/Manifest.toml
+__pycache__/
+*.ipynb_checkpoints
