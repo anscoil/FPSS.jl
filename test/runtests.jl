@@ -5,5 +5,6 @@ using FPSS
     include("fields.jl")
     include("scalar.jl")
     include("vectorial.jl")
+    include("solvers.jl")
     include("reference.jl")
 end

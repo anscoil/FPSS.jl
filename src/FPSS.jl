@@ -15,6 +15,7 @@ using ComponentArrays: ComponentArray, getdata
 using LinearOperators: LinearOperator
 using Krylov
 import ChainRulesCore: @ignore_derivatives
+using IterativeSolvers: idrs!
 
 include("fields/Fields.jl")
 using .Fields
@@ -46,7 +47,13 @@ export ScalarWaveBPM, VectorialBPM
 
 include("system/system.jl")
 
+include("solvers/Solvers.jl")
+using .Solvers
+using .Solvers: IterativeStats, record!
+
+include("system/solvers.jl")
+
 export BidirectionalSystem, propagate, fp_solve!, fp_solve_adjoint!, test_adjoint
-export GmresSolver, BicgstabSolver
+export GmresSolver, BicgstabSolver, IdrsSolver, GmresDRSolver, GcrotSolver
 
 end

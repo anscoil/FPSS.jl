@@ -191,38 +191,12 @@ function linear_operator(state, roundtrip!, roundtrip_adjoint!, adjoint::Bool)
     end
 end
 
+# Solver of the fixed point: a workspace (see solvers.jl), the right-hand side r of the
+# correction, and the absolute tolerance, set by the first converged solve
 struct BidirectionalSolver{W, P, T}
     workspace::W
     r::P
     atol::Ref{T}
-end
-
-function FixedPointSolver(s::BidirectionalSystem, Workspace; kwargs...)
-    r = similar(s.fp_state)
-    v = getdata(r)
-    n = length(v)
-    S = typeof(v)
-    ws = Workspace(n, n, S; kwargs...)
-    T = real(eltype(v))
-    BidirectionalSolver(ws, r, Ref(T(0.0)))
-end
-
-function GmresSolver(s::BidirectionalSystem; memory = 20)
-    FixedPointSolver(s, GmresWorkspace; memory)
-end
-
-function BicgstabSolver(s::BidirectionalSystem)
-    FixedPointSolver(s, BicgstabWorkspace)
-end
-
-function krylov_solve!(solver::BidirectionalSolver{<:GmresWorkspace},
-                       op::LinearOperator; kwargs...)
-    gmres!(solver.workspace, op, getdata(solver.r); kwargs...)
-end
-
-function krylov_solve!(solver::BidirectionalSolver{<:BicgstabWorkspace},
-                       op::LinearOperator; kwargs...)
-    bicgstab!(solver.workspace, op, getdata(solver.r); kwargs...)
 end
 
 # Whether a solver can continue a solve stopped by itmax (resume = true)
