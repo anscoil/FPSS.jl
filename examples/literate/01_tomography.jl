@@ -93,7 +93,7 @@ const CASES = Dict(
     :bead => (; phantom = "bead", window = 4, absorber = 2.0, BEAD...,
               models = [:BPM, :T0, :sS, :S]),
     :bead_mirror => (; phantom = "bead", window = 4, absorber = 2.0, mirror_gap = 0.25,
-                     BEAD..., models = [:BPM, :T0, :S]),
+                     BEAD..., solver = "gmresdr40_f16", models = [:BPM, :T0, :sS, :S]),
 )
 
 """Settings of a case: phantom (with its mirror), window, numerical parameters."""
@@ -410,10 +410,11 @@ profiles(case_bead; which = :R, models = [:sS, :S])
 
 error_table(case_bead)
 
-# The bead below the mirror, computed by default on GPU only (`BEAD_MIRROR`): the
-# converged solution needs a few hundred iterations of BiCGStab, about two minutes on a
-# GPU, many times longer on a CPU. Expected: about 1.8 % for vFPSS-S, 98 % for SSNP. The
-# scalar solution is left out: BiCGStab does not converge on it in this reference index.
+# The bead below the mirror, computed by default on GPU only (`BEAD_MIRROR`). Here the
+# converged solutions use GMRES-DR (its basis of 40 vectors stored in half precision):
+# BiCGStab needs 386 products for vFPSS-S and does not converge for sFPSS-S, GMRES-DR
+# about 70 and 170, some 15 s each on a GPU. Expected: about 70 % for the BPM in double
+# pass, 98 % for SSNP, 16 % for sFPSS-S and 1.8 % for vFPSS-S.
 
 if BEAD_MIRROR
     case_bead_mirror = compute(:bead_mirror)
