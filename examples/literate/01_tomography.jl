@@ -79,9 +79,12 @@ set_theme!(fontsize = 15, Axis = (; titlefont = :regular));
 # The settings of each case: window (side W and number of pixels N, from
 # `tomography/phantoms.toml`), width of the absorbing bands (µm), models. The defaults of
 # `numerics` (tomography/tomography.jl) give slices of 20 nm and the reference index of
-# the split-step models equal to that of the water. The bead needs finer slices and, for
-# the converged solutions (vFPSS-S and sFPSS-S), a complex reference index 1.33 + 0.1i,
-# with which the Krylov solver (BiCGStab) converges despite the contrast.
+# the split-step models equal to that of the water. The bead needs finer slices (10 nm)
+# and, for the converged solutions (vFPSS-S and sFPSS-S), a complex reference index, with
+# which the Krylov solver converges despite the contrast: 1.40 + 0.1i, between the
+# indices of water and polystyrene, where BiCGStab converges in 14 iterations for vFPSS-S
+# and about 20 for sFPSS-S (the paper uses 1.33 + 0.1i: 41 iterations for vFPSS-S, a few
+# hundred for sFPSS-S, for the same errors). Below the mirror, 1.33 + 0.1i with GMRES-DR.
 
 const BEAD = (; n0_re = 1.33, gauge_im = 0.1, dz = 0.01, step = 2, solver = "bicgstab",
               itmax = 1500)
@@ -90,7 +93,7 @@ const CASES = Dict(
                 models = [:BPM, :T0, :sSN, :S0, :S1, :SN]),
     :sphere_mirror => (; phantom = "sphere", window = 2, absorber = 2.0, mirror_gap = 0.25,
                        models = [:BPM, :T0, :sSN, :S0, :S1, :SN]),
-    :bead => (; phantom = "bead", window = 4, absorber = 2.0, BEAD...,
+    :bead => (; phantom = "bead", window = 4, absorber = 2.0, BEAD..., n0_re = 1.40,
               models = [:BPM, :T0, :sS, :S]),
     :bead_mirror => (; phantom = "bead", window = 4, absorber = 2.0, mirror_gap = 0.25,
                      BEAD..., solver = "gmresdr40_f16", models = [:BPM, :T0, :sS, :S]),
@@ -390,8 +393,8 @@ error_table(case_mirror)
 # A bead of 3 µm, Δn = 0.26, with a phase delay of about 9 rad through its center. The
 # truncations vFPSS-S0 and S1, in the real reference index, diverge on such a contrast
 # and are not computed; sFPSS-S and vFPSS-S are the converged solutions, with the complex
-# reference index. Expected on T: about 21 % for the BPM, 27 % for SSNP, 8.6 % for
-# sFPSS-S and 1.1 % for vFPSS-S. Here the reflections inside the bead matter even in the
+# reference index. Expected on T: about 21 % for the BPM, 27 % for SSNP, 8.4 % for
+# sFPSS-S and 1.2 % for vFPSS-S. Here the reflections inside the bead matter even in the
 # scalar model (SSNP to sFPSS-S), and the polarization brings the rest (sFPSS-S to
 # vFPSS-S). On R: about 8 % for vFPSS-S, which drops to 4.7 % with a pixel of 36 nm
 # instead of 71 nm (runs of the paper), for a backscattered field about 34 times weaker
