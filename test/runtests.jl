@@ -6,5 +6,6 @@ using FPSS
     include("scalar.jl")
     include("vectorial.jl")
     include("solvers.jl")
+    include("gradient.jl")
     include("reference.jl")
 end

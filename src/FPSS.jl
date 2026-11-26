@@ -14,7 +14,8 @@ import ComponentArrays
 using ComponentArrays: ComponentArray, getdata
 using LinearOperators: LinearOperator
 using Krylov
-import ChainRulesCore: @ignore_derivatives
+import ChainRulesCore
+using ChainRulesCore: @ignore_derivatives, NoTangent, ZeroTangent, AbstractZero, Tangent
 using IterativeSolvers: idrs!
 
 include("fields/Fields.jl")
@@ -52,6 +53,7 @@ using .Solvers
 using .Solvers: IterativeStats, record!
 
 include("system/solvers.jl")
+include("system/chainrules.jl")
 
 export BidirectionalSystem, propagate, fp_solve!, fp_solve_adjoint!, test_adjoint
 export GmresSolver, BicgstabSolver, IdrsSolver, GmresDRSolver, GcrotSolver
