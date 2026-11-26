@@ -93,7 +93,7 @@ const CASES = Dict(
     :bead => (; phantom = "bead", window = 4, absorber = 2.0, BEAD...,
               models = [:BPM, :T0, :sS, :S]),
     :bead_mirror => (; phantom = "bead", window = 4, absorber = 2.0, mirror_gap = 0.25,
-                     BEAD..., models = [:BPM, :T0, :sS, :S]),
+                     BEAD..., models = [:BPM, :T0, :S]),
 )
 
 """Settings of a case: phantom (with its mirror), window, numerical parameters."""
@@ -380,9 +380,12 @@ error_table(case_mirror)
 # A bead of 3 µm, Δn = 0.26, with a phase delay of about 9 rad through its center. The
 # truncations vFPSS-S0 and S1, in the real reference index, diverge on such a contrast
 # and are not computed; sFPSS-S and vFPSS-S are the converged solutions, with the complex
-# reference index. Expected: about 21 % for the BPM and 27 % for SSNP, against 1.1 % for
-# vFPSS-S on T; about 8 % for vFPSS-S on R, which drops to 4.7 % with a pixel of 36 nm
-# instead of 71 nm (runs of the paper). sFPSS-S has not been run on the bead before.
+# reference index. Expected on T: about 21 % for the BPM, 27 % for SSNP, 8.6 % for
+# sFPSS-S and 1.1 % for vFPSS-S. Here the reflections inside the bead matter even in the
+# scalar model (SSNP to sFPSS-S), and the polarization brings the rest (sFPSS-S to
+# vFPSS-S). On R: about 8 % for vFPSS-S, which drops to 4.7 % with a pixel of 36 nm
+# instead of 71 nm (runs of the paper), while the scalar solution misses it completely
+# (about 140 %).
 
 case_bead = compute(:bead);
 sample_section(case_bead)
@@ -409,7 +412,8 @@ error_table(case_bead)
 
 # The bead below the mirror, computed by default on GPU only (`BEAD_MIRROR`): the
 # converged solution needs a few hundred iterations of BiCGStab, about two minutes on a
-# GPU, many times longer on a CPU.
+# GPU, many times longer on a CPU. Expected: about 1.8 % for vFPSS-S, 98 % for SSNP. The
+# scalar solution is left out: BiCGStab does not converge on it in this reference index.
 
 if BEAD_MIRROR
     case_bead_mirror = compute(:bead_mirror)
