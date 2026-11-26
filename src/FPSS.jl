@@ -4,6 +4,17 @@
 module FPSS
 
 using LinearAlgebra
+using StaticArrays
+using StructArrays
+using Functors
+using Adapt
+using KernelAbstractions
+using AbstractFFTs: fftfreq
+import ComponentArrays
+using ComponentArrays: ComponentArray, getdata
+using LinearOperators: LinearOperator
+using Krylov
+import ChainRulesCore: @ignore_derivatives
 
 include("fields/Fields.jl")
 using .Fields
@@ -16,5 +27,24 @@ export split_field, electric_field, power, normalize_power!, poynting_flux,
        normalize_poynting!
 export compute_fresnel, transmission, reflection
 export make_fft_plans, fft_plan, bfft_plan
+
+include("components/interface.jl")
+include("components/kernels.jl")
+include("components/modal.jl")
+include("components/absorber.jl")
+include("components/sources.jl")
+include("components/propagators.jl")
+include("components/interfaces.jl")
+include("components/scalar_wave_bpm.jl")
+
+export Static, Trainable, AbstractBidirectionalComponent, AbstractBidirectionalSource
+export propagate!, propagate_adjoint!, emit, get_source
+export ScalarWaveSource, ScalarWavePropagator, FlatInterface, NoInterface, Mirror
+export ScalarWaveBPM
+
+include("system/system.jl")
+
+export BidirectionalSystem, propagate, fp_solve!, fp_solve_adjoint!, test_adjoint
+export GmresSolver, BicgstabSolver
 
 end

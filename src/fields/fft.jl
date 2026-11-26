@@ -16,3 +16,15 @@ bfft_plan(u::AbstractArray{<:Complex}, dims) = plan_bfft!(u, dims; plan_kwargs(u
 
 make_fft_plans(u::AbstractArray{<:Complex}, dims) = (; ft = fft_plan(u, dims),
                                                       bft = bfft_plan(u, dims))
+
+function compute_ft!(p, u::ScalarWaveField)
+    p.ft * u.E
+    p.ft * u.dzE
+    u
+end
+
+function compute_bft!(p, u::ScalarWaveField)
+    p.bft * u.E
+    p.bft * u.dzE
+    u
+end
