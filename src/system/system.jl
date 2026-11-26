@@ -23,7 +23,15 @@ _interleave(ifaces::Tuple{T}, ::Tuple{}) where {T} = ifaces
 _interleave(ifaces, comps) =
     (first(ifaces), first(comps), _interleave(Base.tail(ifaces), Base.tail(comps))...)
 
-state_template(s) = fmap(x -> isnothing(x) ? [] : collect(x), s)
+# Arrays held by the components (fixed-point states, activations), gathered in one
+# ComponentArray of element type T on the device of u0; a component without any holds an
+# empty array
+function system_array(u0, keys::Tuple, parts::Tuple)
+    T = eltype(u0)
+    flat = map(p -> fmap(x -> isnothing(x) ? T[] : collect(T, x), p), parts)
+    backend = get_backend(first(Functors.children(u0)))
+    adapt(backend, ComponentArray(NamedTuple{keys}(flat)))
+end
 
 function ca_view(ca::ComponentArray, k::Val)
     v = getproperty(ca, k)
@@ -55,17 +63,14 @@ function BidirectionalSystem(s_in::AbstractBidirectionalSource{U},
     )
     all_components = _interleave(flat_interfaces, components)
     keys = ntuple(i -> Symbol(:c, i), length(all_components))
-    states = map(c -> state_template(alloc_fp_state(u0, c)), all_components)
-    fp_state = adapt(similar(U, 1), ComponentArray(NamedTuple{keys}(states)))
+    fp_state = system_array(u0, keys, map(c -> alloc_fp_state(u0, c), all_components))
     fp_state .= 0
     fp_state_adj = copy(fp_state)
     tmp_state = copy(fp_state)
-    activations = map(c -> state_template(alloc_activations(u0, c, Forward())),
-                      all_components)
-    activations_fwd = adapt(similar(U, 1), ComponentArray(NamedTuple{keys}(activations)))
-    activations = map(c -> state_template(alloc_activations(u0, c, Backward())),
-                      all_components)
-    activations_bwd = adapt(similar(U, 1), ComponentArray(NamedTuple{keys}(activations)))
+    activations_fwd = system_array(
+        u0, keys, map(c -> alloc_activations(u0, c, Forward()), all_components))
+    activations_bwd = system_array(
+        u0, keys, map(c -> alloc_activations(u0, c, Backward()), all_components))
     BidirectionalSystem(s_in, s_out, s_in_adj, s_out_adj, s_in_zero, s_out_zero,
                         all_components, fp_state, fp_state_adj, tmp_state,
                         activations_fwd, activations_bwd, keys)
