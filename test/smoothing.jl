@@ -112,9 +112,12 @@ end
         end
 
         @testset "spheres" begin
-            spheres = [(; c = (0.1, -0.2, 1.5), r = 1.1, n = 1.38),
-                       (; c = (0.3, -0.1, 1.4), r = 0.45, n = 1.42),
-                       (; c = (-0.6, 0.5, 1.9), r = 0.3, n = 1.36)]
+            # Generic centers and radii: with round values, sub-samples fall exactly on
+            # the spheres, where the notebook (squared distance < r²) and FPSS (distance
+            # ≤ r) round differently
+            spheres = [(; c = (0.1037, -0.2113, 1.4871), r = 1.0983, n = 1.38),
+                       (; c = (0.3129, -0.0871, 1.3917), r = 0.4471, n = 1.42),
+                       (; c = (-0.6113, 0.5089, 1.9031), r = 0.3017, n = 1.36)]
             ph = (; spheres, n_medium = 1.33, z_in = 0.0, z_out = 3.0)
             W, N, nz = 3.2, 32, 30
             ref = Notebook.voxel_eps(ph, W, N, nz; smoothing = :aniso)
