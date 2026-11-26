@@ -11,12 +11,14 @@ Work in progress.
 
 ## The package
 
-Julia 1.12 or later.
+Julia 1.12 or later. For the package alone:
 
 ```julia
 using Pkg
 Pkg.add(url = "https://github.com/anscoil/FPSS.jl")
 ```
+
+The examples do not need it: their environment uses the package of this repository.
 
 ## The examples
 
