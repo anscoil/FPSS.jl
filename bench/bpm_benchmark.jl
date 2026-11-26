@@ -64,7 +64,7 @@ function run_case(N, nz; λ = 0.5, ds = (0.1, 0.1), L = 10.0, n0 = 1.33, m = 3)
     s_mirror = FPSS.BidirectionalSystem(FPSS.ScalarSource(u), bpm, FPSS.Mirror(u))
     fwd() = FPSS.propagate(s, nothing)
     fwd_hand() = FPSS.propagate!(copy(u), nothing, bpm, FPSS.Forward())
-    rmsbp() = FPSS.propagate(s_mirror, nothing)
+    rmsbp() = FPSS.propagate(s_mirror, nothing; itmax = 0)    # one round trip
     function rmsbp_hand()
         local v = FPSS.propagate!(copy(u), nothing, bpm, FPSS.Forward())
         v.E .*= -1

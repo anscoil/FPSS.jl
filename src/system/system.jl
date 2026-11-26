@@ -356,6 +356,16 @@ apply_implicit(ufr, s, solver; kwargs...) = ufr
 
 combine_implicit(ufr, ufri) = ufr
 
+"""
+    propagate(s, solver; kwargs...)
+
+Fields of the system, `(reflected, transmitted)`: the fixed point is solved by `solver`
+(keywords of fp_solve!), then one round trip from it gives the fields. With
+`solver = nothing`, the fixed point is replaced by `itmax` plain iterations (default 1)
+from the current state: `itmax = 0` is a single round trip from it (from zero for a new
+system: the double pass of a BPM on a mirror, rMSBP), `itmax = 1` two round trips.
+Without state (unidirectional components only), a single pass, whatever the solver.
+"""
 function propagate(s::BidirectionalSystem,
                    solver::Union{Nothing, BidirectionalSolver}; kwargs...)
     # Without state, there is no fixed point to solve
