@@ -105,8 +105,12 @@ randfield(T = Float64) = randn(Complex{T}, N, N)
     @testset "FFT plans" begin
         a = randfield()
         b = copy(a)
-        (p, nrm) = make_fft_plans(similar(a), (1, 2); normalize = false)
-        p.ift * (p.ft * b)
-        @test b ≈ nrm * a
+        p = make_fft_plans(similar(a), (1, 2))
+        p.bft * (p.ft * b)
+        @test b ≈ N^2 * a
+        # A plan applies to another buffer of the same shape
+        c = copy(a)
+        fft_plan(similar(a), (1, 2)) * c
+        @test c ≈ FPSS.Fields.fft(a, (1, 2))
     end
 end

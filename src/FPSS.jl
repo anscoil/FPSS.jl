@@ -15,6 +15,6 @@ export MediumModes, ScalarMediumModes, VectorialMediumModes
 export split_field, electric_field, power, normalize_power!, poynting_flux,
        normalize_poynting!
 export compute_fresnel, transmission, reflection
-export make_fft_plans
+export make_fft_plans, fft_plan, bfft_plan
 
 end

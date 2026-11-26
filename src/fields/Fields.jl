@@ -24,7 +24,7 @@ export eigenvalues, mode_indices, compute_fresnel, transmission, reflection
 export split_field, electric_field, poynting_flux, normalize_poynting!
 export decompose, recompose, decompose_adjoint, recompose_adjoint, project, project_adjoint
 export Direction, Forward, Backward, isforward, isbackward
-export make_fft_plans
+export make_fft_plans, fft_plan, bfft_plan
 
 abstract type AbstractField{U, Nd} end
 
