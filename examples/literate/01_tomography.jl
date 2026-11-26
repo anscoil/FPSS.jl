@@ -109,17 +109,26 @@ const COMPUTED = Dict{Symbol, Any}()    # the cases computed by this notebook
 
 """
 Reference and models of a case: (; settings..., ref, res, n_xz), with n_xz the index on
-the plane y = 0. Kept in data/ with the settings of the case.
+the plane y = 0. The results (ref, res, n_xz: arrays and numbers only, so that another
+session can read them) are kept in data/ with the settings of the case; a file that cannot
+be read is recomputed.
 """
 compute(id; force::Bool = false) = (COMPUTED[id] = compute_case(id; force))
 
 function compute_case(id; force::Bool = false)
     c = case_settings(id)
-    key = JSON.json((; id, spec = CASES[id]))
+    key = JSON.json((; id, spec = CASES[id], format = 2))
     path = joinpath(DATA, "tomography_$id.jls")
     if !force && isfile(path) && isfile(path * ".json") && read(path * ".json", String) == key
-        println("$id: results of an earlier run with the same settings")
-        return deserialize(path)
+        stored = try
+            deserialize(path)
+        catch
+            nothing
+        end
+        if !isnothing(stored)
+            println("$id: results of an earlier run with the same settings")
+            return (; c..., stored...)
+        end
     end
     println("\n=== $id")
     tag = @sprintf("%s_W%g_N%d%s", c.ph.name, c.W, c.N, isnothing(c.gap) ? "" : "_mirror")
@@ -129,11 +138,11 @@ function compute_case(id; force::Bool = false)
     ε = voxelize(c.ph, c.W, c.N, c.num)
     warm_up(c.ph, c.W, c.num; c.models)
     res = run_models(c.ph, c.W, c.N, c.num, ε; c.models)
-    out = (; c..., ref, res, n_xz = sqrt.(ε[:, c.N ÷ 2 + 1, :]))
+    stored = (; ref, res, n_xz = sqrt.(ε[:, c.N ÷ 2 + 1, :]))
     mkpath(DATA)
-    serialize(path, out)
+    serialize(path, stored)
     write(path * ".json", key)
-    out
+    (; c..., stored...)
 end
 nothing #hide
 
