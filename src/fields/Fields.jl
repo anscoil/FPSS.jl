@@ -13,7 +13,7 @@ import FFTW
 
 import Base: +
 
-export AbstractField, ScalarWaveField, VectorialField
+export AbstractField, ScalarField, ScalarWaveField, VectorialField
 export ScalarWaveState, VectorialState
 export set_field_data
 export power, normalize_power!
@@ -344,12 +344,15 @@ function compute_fresnel(m1::MediumModes{B}, m2::MediumModes{B}) where {B}
     FresnelCoefficients.(m1.modes, m2.modes)
 end
 
+include("scalar_field.jl")
+
 include("scalar_wave_field.jl")
 
 include("vectorial_field.jl")
 
 include("fft.jl")
 
+electric_field(u::ScalarField) = ifft(u.E, (1, 2))
 electric_field(u::ScalarWaveField) = ifft(u.E, (1, 2))
 electric_field(u::VectorialField) = (ifft(u.Ex, (1, 2)), ifft(u.Ey, (1, 2)))
 

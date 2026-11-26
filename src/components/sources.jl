@@ -92,3 +92,38 @@ Base.copy(p::VectorialSource) = VectorialSource(copy(p.u0), similar(p.u0), p.med
 Base.fill!(p::VectorialSource, u0::VectorialField) = copyto!(p.u0, u0)
 
 get_source(p::VectorialSource) = p.u0
+
+"""
+    ScalarSource(u)
+
+Source of a ScalarField at a face of a system of unidirectional components: emits u,
+and passes the field that reaches it through unchanged (no medium, no projection).
+"""
+struct ScalarSource{U} <: AbstractBidirectionalSource{U}
+    u0::ScalarField{U}
+    uf::ScalarField{U}
+end
+
+Functors.@functor ScalarSource ()
+
+ScalarSource(u::ScalarField) = ScalarSource(copy(u), similar(u))
+
+Base.size(p::ScalarSource) = size(p.u0)
+Base.size(p::ScalarSource, k::Integer) = size(p.u0, k)
+
+reference_medium(::ScalarSource) = nothing
+
+propagate!(u::ScalarField, ::ScalarSource, ::Direction) = u
+propagate_adjoint!(u::ScalarField, ::ScalarSource, ::Direction) = u
+
+emit(p::ScalarSource) = copyto!(p.uf, p.u0)
+
+Base.zero(p::ScalarSource; medium = nothing) = ScalarSource(zero(p.u0), similar(p.u0))
+Base.copy(p::ScalarSource) = ScalarSource(copy(p.u0), similar(p.u0))
+Base.fill!(p::ScalarSource, u0::ScalarField) = copyto!(p.u0, u0)
+
+get_source(p::ScalarSource) = p.u0
+
+# A source that emits nothing: its pass can be skipped in a system without state
+is_silent(::AbstractBidirectionalSource) = false
+is_silent(p::ScalarSource) = iszero(p.u0.E)

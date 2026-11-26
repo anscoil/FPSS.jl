@@ -21,7 +21,7 @@ using IterativeSolvers: idrs!
 include("fields/Fields.jl")
 using .Fields
 
-export AbstractField, ScalarWaveField, VectorialField
+export AbstractField, ScalarField, ScalarWaveField, VectorialField
 export Direction, Forward, Backward, isforward, isbackward
 export Permittivity, ZDecEpsilon, Epsilon, permittivity
 export MediumModes, ScalarMediumModes, VectorialMediumModes
@@ -39,10 +39,12 @@ include("components/propagators.jl")
 include("components/interfaces.jl")
 include("components/scalar_wave_bpm.jl")
 include("components/vectorial_bpm.jl")
+include("components/sequences.jl")
 
 export Static, Trainable, AbstractBidirectionalComponent, AbstractBidirectionalSource
 export propagate!, propagate_adjoint!, emit, get_source
-export ScalarWaveSource, VectorialSource, ScalarWavePropagator, VectorialPropagator
+export ScalarSource, ScalarWaveSource, VectorialSource
+export ASProp, ASBPM, ScalarWavePropagator, VectorialPropagator
 export FlatInterface, NoInterface, Mirror
 export ScalarWaveBPM, VectorialBPM
 

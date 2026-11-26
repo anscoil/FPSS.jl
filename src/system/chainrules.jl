@@ -3,14 +3,19 @@
 # with the activations of the trainable ones), the fixed point it starts from being held
 # constant; apply_implicit adds the dependence of the fixed point on the parameters: the
 # adjoint fixed point, solved with the same solver, sourced by the cotangents of the
-# outputs, and one adjoint round trip from it. Scalar fields only (VectorialBPM has no
-# adjoint).
+# outputs, and one adjoint round trip from it; nothing without state. Scalar fields only
+# (VectorialBPM has no adjoint).
 
 copy_tangent!(dest::AbstractArray, src::AbstractArray) = copyto!(dest, src)
 copy_tangent!(dest::AbstractArray, src) = fill!(dest, 0)
 
 tangent_component(∂u, name::Symbol) = getproperty(∂u, name)
 tangent_component(::AbstractZero, ::Symbol) = ZeroTangent()
+
+function set_adjoint_source!(p::ScalarSource, ∂u)
+    copy_tangent!(p.u0.E, tangent_component(∂u, :E))
+    p.u0
+end
 
 function set_adjoint_source!(p::ScalarWaveSource, ∂u)
     copy_tangent!(p.u0.E, tangent_component(∂u, :E))
@@ -19,6 +24,9 @@ function set_adjoint_source!(p::ScalarWaveSource, ∂u)
 end
 
 function ChainRulesCore.rrule(::typeof(apply_implicit), ufr, s, solver; kwargs...)
+    # Without state, the outputs do not depend on a fixed point
+    isempty(s.fp_state) &&
+        return ufr, _ -> (NoTangent(), ZeroTangent(), NoTangent(), NoTangent())
     function pullback(∂u_out)
         ∂uf, ∂ur = ∂u_out
         s_in, s_out = s.s_in_adj, s.s_out_adj

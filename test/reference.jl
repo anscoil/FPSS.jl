@@ -36,6 +36,10 @@ end
         compare(joinpath(@__DIR__, "data", "vectorial_reference.jls"),
                 vectorial_reference_cases)
     end
+    @testset "unidirectional" begin
+        compare(joinpath(@__DIR__, "data", "unidirectional_reference.jls"),
+                uni_reference_cases)
+    end
 end
 
 end

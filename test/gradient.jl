@@ -41,9 +41,15 @@ end
     n = 1.33 .+ 0.08 .* rand(rng, N, N, nz)
     W = rand(rng, N, N)
     u0 = plane_wave(1, 1.33)
-    for strang in (false, true)
-        @testset "strang = $strang" begin
-            p = ScalarWaveBPM(u0, 0.6, n, 1.33 + 0.02im; strang, trainable = true)
+    # Stateless: real gauge (the state of the interfaces between equal media carries the
+    # coupling of the passes)
+    cases = [(; strang = false, stateful = true, n0 = 1.33 + 0.02im),
+             (; strang = true, stateful = true, n0 = 1.33 + 0.02im),
+             (; strang = false, stateful = false, n0 = 1.33)]
+    for case in cases
+        (; strang, stateful, n0) = case
+        @testset "strang = $strang, stateful = $stateful" begin
+            p = ScalarWaveBPM(u0, 0.6, n, n0; strang, stateful, trainable = true)
             s = BidirectionalSystem(ScalarWaveSource(u0, 1.33),
                                     ScalarWaveSource(zero(u0), 1.5), p)
             solver = GmresSolver(s; memory = 100)

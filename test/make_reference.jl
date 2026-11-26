@@ -8,7 +8,8 @@ using Serialization
 include("reference_cases.jl")
 
 for (name, cases) in (("scalar", scalar_reference_cases),
-                      ("vectorial", vectorial_reference_cases))
+                      ("vectorial", vectorial_reference_cases),
+                      ("unidirectional", uni_reference_cases))
     path = joinpath(@__DIR__, "data", "$(name)_reference.jls")
     mkpath(dirname(path))
     serialize(path, cases(FluxOptics, Random))

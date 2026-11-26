@@ -79,7 +79,7 @@ end
 function BidirectionalSystem(s_in::AbstractBidirectionalSource,
                              components::Vararg{AbstractBidirectionalComponent})
     medium = reference_medium_right(last(components))
-    isnothing(medium) && throw(ArgumentError(
+    isnothing(medium) && !isnothing(reference_medium(s_in)) && throw(ArgumentError(
         "the last component must define a reference medium on its right side"))
     s_out = zero(s_in; medium)
     BidirectionalSystem(s_in, s_out, components...)
@@ -95,19 +95,27 @@ function compute_roundtrip!(s::BidirectionalSystem,
     activations_fwd = @ignore_derivatives map(k -> ca_view(activations_fwd, k), s.keys)
     activations_bwd = @ignore_derivatives map(k -> ca_view(activations_bwd, k), s.keys)
     u = emit(s_in)
-    for (p, state, activations) in zip(s.components, fp_states, activations_fwd)
-        u = propagate!(u, state, activations, p, Forward())
+    if !(@ignore_derivatives skip_pass(fp_state, s_in))
+        for (p, state, activations) in zip(s.components, fp_states, activations_fwd)
+            u = propagate!(u, state, activations, p, Forward())
+        end
     end
     uf = propagate!(u, s_out, Forward())
     u = emit(s_out)
-    for (p, state, activations) in zip(s.components[end:-1:1],
-                                       reverse(fp_states),
-                                       reverse(activations_bwd))
-        u = propagate!(u, state, activations, p, Backward())
+    if !(@ignore_derivatives skip_pass(fp_state, s_out))
+        for (p, state, activations) in zip(s.components[end:-1:1],
+                                           reverse(fp_states),
+                                           reverse(activations_bwd))
+            u = propagate!(u, state, activations, p, Backward())
+        end
     end
     ur = propagate!(u, s_in, Backward())
     (uf, ur)
 end
+
+# Without state, the two passes are independent: the pass of a source that emits nothing
+# gives a zero field, which reaches the other source without going through the components
+skip_pass(fp_state, source) = isempty(fp_state) && is_silent(source)
 
 fold_components(f, u, ::Tuple{}, ::Tuple{}) = u
 function fold_components(f, u, components::Tuple, states::Tuple)
@@ -350,15 +358,15 @@ combine_implicit(ufr, ufri) = ufr
 
 function propagate(s::BidirectionalSystem,
                    solver::Union{Nothing, BidirectionalSolver}; kwargs...)
-    fp_state = @ignore_derivatives fp_solve!(s, solver; kwargs...)
+    # Without state, there is no fixed point to solve
+    fp_state = @ignore_derivatives isempty(s.fp_state) ? s.fp_state :
+                                   fp_solve!(s, solver; kwargs...)
     s_in, s_out = @ignore_derivatives s.s_in, s.s_out
     @ignore_derivatives copyto!(s.tmp_state, fp_state)
     ufr = compute_roundtrip!(s, s_in, s_out, s.tmp_state,
                              s.activations_fwd, s.activations_bwd)
     ufri = apply_implicit(ufr, s, solver; kwargs...)
     uf, ur = combine_implicit(ufr, ufri)
-    # @ignore_derivatives fill!(s_in, ur)
-    # @ignore_derivatives fill!(s_out, uf)
     (reflected = ur, transmitted = uf)
 end
 

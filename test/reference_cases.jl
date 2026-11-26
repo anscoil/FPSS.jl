@@ -119,3 +119,38 @@ function vectorial_reference_cases(P, Random)
                           solver = :neumann),
     )
 end
+
+# Unidirectional BPM (AS_BPM of FluxOptics, ASBPM through a system in FPSS), with the
+# obliquity weight, and the double pass on a mirror (rMSBP): fields in real space
+function uni_reference_cases(P, Random)
+    rng = Random.Xoshiro(20261128)
+    nm, nz, d = 1.33, 12, 1.2
+    dn = ref_index(rng, 1.36, 0.04, nz) .- nm
+    x = (0:(REF_N - 1)) .* REF_DS[1]
+    E = ComplexF64[cis(2π * xi / (REF_N * REF_DS[1])) for xi in x, _ in 1:REF_N]
+    kx, k = 2π / (REF_N * REF_DS[1]), 2π / REF_λ * nm
+    obliquity = 1 / sqrt(1 - (kx / k)^2)
+    if nameof(P) === :FluxOptics
+        function bpm(dn)
+            u = P.ScalarField(copy(E), REF_DS, REF_λ)
+            P.propagate!(u, P.AS_BPM(u, d, nm, dn))
+            copy(u.electric)
+        end
+        u = P.ScalarField(copy(E), REF_DS, REF_λ)
+        P.propagate!(u, P.AS_BPM(u, d, nm, dn))
+        u.electric .*= -1
+        P.propagate!(u, P.AS_BPM(u, d, nm, reverse(dn; dims = 3)))
+        Dict("bpm" => (; E = bpm(dn)), "bpm_obliquity" => (; E = bpm(dn .* obliquity)),
+             "rmsbp" => (; E = copy(u.electric)))
+    else
+        u0 = P.ScalarField(E, REF_DS, REF_λ)
+        function transmitted(p)
+            s = P.BidirectionalSystem(P.ScalarSource(u0), p)
+            P.electric_field(P.propagate(s, nothing).transmitted)
+        end
+        s = P.BidirectionalSystem(P.ScalarSource(u0), P.ASBPM(u0, d, dn, nm), P.Mirror(u0))
+        Dict("bpm" => (; E = transmitted(P.ASBPM(u0, d, dn, nm))),
+             "bpm_obliquity" => (; E = transmitted(P.ASBPM(u0, d, dn, nm; obliquity))),
+             "rmsbp" => (; E = P.electric_field(P.propagate(s, nothing).reflected)))
+    end
+end

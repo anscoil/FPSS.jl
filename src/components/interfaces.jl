@@ -120,6 +120,52 @@ function Mirror(u::VectorialField, medium::Union{Permittivity, VectorialMediumMo
     Mirror(VectorialMediumModes(u, medium); r)
 end
 
+"""
+    Mirror(u::ScalarField; r = -1)
+
+Mirror for a ScalarField: the amplitude reaching it in one pass is sent back in the
+opposite pass, times r; nothing is transmitted.
+"""
+function Mirror(u::ScalarField; r::Number = -1)
+    C = eltype(u.E)
+    R = SMatrix{1, 1, C}(C(r))
+    Z = zero(R)
+    f = FresnelCoefficients(R, Z, Z, R)
+    fresnel = StructArray(fill(f, size(u.E)[1:2]))
+    FlatInterface(Val(Static), nothing, nothing, adapt(get_backend(u.E), fresnel))
+end
+
+# Interfaces between unidirectional amplitudes (ScalarField): no mode decomposition, the
+# amplitude of the pass is transmitted, the stored opposite one reflected
+function cross_amplitude(f::FresnelCoefficients, direction::Direction, ψ::Tuple,
+                         stored::Tuple)
+    a_in = SVector(ψ)
+    a_out = transmission(f, direction) * a_in + reflection(f, direction) * SVector(stored)
+    Tuple(a_out), Tuple(a_in)
+end
+
+function cross_amplitude_adjoint(f::FresnelCoefficients, direction::Direction,
+                                 ∂ψ::Tuple, ∂stored::Tuple)
+    ∂a_out = SVector(∂ψ)
+    ∂a_st = reflection(f, direction)' * ∂a_out
+    ∂a_in = transmission(f, direction)' * ∂a_out + SVector(∂stored)
+    Tuple(∂a_in), Tuple(∂a_st)
+end
+
+alloc_fp_state(u::ScalarField, p::FlatInterface) = (; amp = similar(u.E))
+
+function propagate!(u::ScalarField, state, ::Nothing, p::FlatInterface,
+                    direction::Direction)
+    launch_modal!(cross_amplitude, (u.E,), (state.amp,), (p.fresnel,), direction)
+    u
+end
+
+function propagate_adjoint!(u::ScalarField, ::Nothing, state, ::Nothing, p::FlatInterface,
+                            direction::Direction)
+    launch_modal!(cross_amplitude_adjoint, (u.E,), (state.amp,), (p.fresnel,), direction)
+    u
+end
+
 # Amplitudes per direction: 1 in scalar, 2 (polarizations) in vectorial
 mode_count(::Type{<:ScalarModeBasis}) = 1
 mode_count(::Type{<:AbstractModeBasis}) = 2
