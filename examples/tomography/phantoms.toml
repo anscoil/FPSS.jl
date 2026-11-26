@@ -1,0 +1,84 @@
+# Phantoms of the tomography example, shared by the MSTM reference
+# (references/tomo_mstm.py) and the FPSS simulations (tomography/tomography.jl).
+# Lengths in µm, refractive indices real (no absorption).
+# Each sphere lies either strictly inside another one or strictly outside it: no surface
+# crosses another (condition of MSTM, checked by both codes).
+#
+# Incidence: plane wave along +z, polarization x or y (both are computed).
+# Compared quantities: the field on the plane z_out = R + margin behind the object
+# (transmitted) and on the plane z_in = -(R + margin) in front of it (reflected, i.e.
+# total minus incident), R the radius of the smallest origin-centred sphere containing
+# the phantom. Both normalized by the incident wave on the plane.
+#
+# windows: [W, N] pairs, square periodic window of side W (µm) sampled by N × N pixels,
+# x_i = (i - 1 - N/2)·W/N; N is FFT-friendly. The orders (i, j) of the window have
+# |k⊥|/k = √(i² + j²)/q, q = W·n_medium/λ0: whatever W, some diagonal orders lie close to
+# the cutoff (near-grazing, kz ≪ k), where the periodic array resonates (Wood anomaly)
+# while the light of the isolated object escapes; an order exactly at the cutoff (kz = 0,
+# e.g. W·n/λ0 integer) breaks the modal basis. Distance to the cutoff, min of kz/k over
+# the propagating orders and of κ/k over the evanescent ones: W = 8.7: 0.091,
+# 13.72: 0.062, 15.49: 0.066, 17.15: 0.056; but 10.2: 0.020, 20.2: 0.022, 30.2: 0.012
+# (W·n/λ0 half-integer only keeps the orders of the axes away from the cutoff). Larger
+# windows cannot avoid the cutoff: with the filter of the orders (kcut < 1), the orders
+# near the cutoff are removed and any window with W·n_medium/λ0 not an integer serves.
+# Oblique incidence θ: the light that the object modifies drifts laterally by L·tan θ over
+# the length L of the domain; the window must exceed D + L·tan θ (+ margin), D the size of
+# the object, so that it does not cross the next copy (coupling between copies, absent
+# from the periodized reference).
+
+[optics]
+lambda0 = 0.532        # vacuum wavelength
+n_medium = 1.33        # water
+
+[comparison]
+margin = 1.0           # distance from the object to the planes z_in and z_out
+
+# Single homogeneous sphere: check of the chain (phase, polarization, units)
+[sphere]
+description = "homogeneous sphere, r = 2 µm"
+windows = [[8.7, 128], [13.72, 192], [20.2, 256], [30.2, 384], [13.72, 384]]
+spheres = [
+    # name, x, y, z, radius, n
+    ["sphere", 0.0, 0.0, 0.0, 2.0, 1.37],
+]
+
+# Polystyrene bead (3 µm), the usual calibration object of optical diffraction tomography:
+# high contrast (Δn = 0.26, phase delay ≈ 9 rad through the centre), where the plain BPM
+# is expected to fail
+[bead]
+description = "polystyrene bead, r = 1.5 µm, n = 1.59"
+windows = [[8.7, 128], [20.2, 256], [8.7, 256], [13.72, 192], [13.72, 384]]
+spheres = [
+    ["bead", 0.0, 0.0, 0.0, 1.5, 1.59],
+]
+
+# Cluster of seven polystyrene beads (r = 0.5 µm) in two layers 2 µm apart: multiple
+# scattering between the beads (each delays the light by about 3 rad), the case of the
+# "3D randomly distributed beads" of reflection-mode diffraction tomography. Window 13.72
+# µm: the beads scatter at large angles, the copies must stay away.
+[beads]
+description = "7 polystyrene beads, r = 0.5 µm, n = 1.59, in two layers"
+windows = [[13.72, 192]]
+spheres = [
+    ["b1", -1.5, -1.0, -1.0, 0.5, 1.59],
+    ["b2", 0.8, -1.6, -1.2, 0.5, 1.59],
+    ["b3", 1.6, 1.2, -0.8, 0.5, 1.59],
+    ["b4", -0.4, 0.6, 1.0, 0.5, 1.59],
+    ["b5", -1.8, 1.5, 1.2, 0.5, 1.59],
+    ["b6", 1.2, -0.2, 1.1, 0.5, 1.59],
+    ["b7", 0.2, -1.8, 0.9, 0.5, 1.59],
+]
+
+# Cell (10 µm): cytoplasm, off-centre nucleus with one nucleolus, three lipid droplets.
+# The lipid droplets, of highest contrast, scatter at large angles and backward.
+[cell]
+description = "10 µm cell: cytoplasm, nucleus, nucleolus, 3 lipid droplets"
+windows = [[15.49, 224], [17.15, 256], [20.2, 256], [30.2, 384], [40.2, 512], [20.2, 512]]
+spheres = [
+    ["cytoplasm",  0.0,  0.0,  0.0, 5.0, 1.36],
+    ["nucleus",    0.8,  0.4, -0.6, 2.2, 1.37],
+    ["nucleolus",  1.3,  0.9, -0.9, 0.6, 1.39],
+    ["lipid1",    -2.5,  1.5,  1.0, 0.5, 1.48],
+    ["lipid2",    -2.0, -2.3, -0.5, 0.6, 1.48],
+    ["lipid3",     2.8,  1.6,  1.9, 0.5, 1.48],
+]
