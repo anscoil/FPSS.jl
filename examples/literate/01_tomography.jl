@@ -54,7 +54,7 @@
 # and a later run reads them back.
 
 const DEVICE = Symbol(get(ENV, "FPSS_DEVICE", "cpu"))   # :gpu: FPSS_DEVICE=gpu, see make_notebooks.jl
-const BEAD_MIRROR = false    # the bead below the mirror: long on a CPU
+const BEAD_MIRROR = DEVICE === :gpu   # the bead below the mirror: by default on GPU only
 
 using FPSS
 using CairoMakie
@@ -358,8 +358,9 @@ profiles(case_bead; which = :T)
 
 error_table(case_bead)
 
-# The bead below the mirror (`BEAD_MIRROR = true`): the converged solution needs a few
-# hundred iterations of BiCGStab, a couple of minutes on a GPU.
+# The bead below the mirror, computed by default on GPU only (`BEAD_MIRROR`): the
+# converged solution needs a few hundred iterations of BiCGStab, about two minutes on a
+# GPU, many times longer on a CPU.
 
 if BEAD_MIRROR
     case_bead_mirror = compute(:bead_mirror)
