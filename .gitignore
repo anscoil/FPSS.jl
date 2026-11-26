@@ -1,0 +1,6 @@
+Manifest.toml
+/docs/build/
+/test/data/
+*.jl.cov
+*.jl.mem
+.DS_Store
