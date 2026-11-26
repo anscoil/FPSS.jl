@@ -35,6 +35,13 @@ struct Epsilon{T}
     zx::T; zy::T; zz::T
 end
 
+# Mixed entries (e.g. ZDecEpsilon(2.25, 0, 0, 2.25, 2.25)) are promoted to a common type
+ZDecEpsilon(xx, xy, yx, yy, zz) = ZDecEpsilon(promote(xx, xy, yx, yy, zz)...)
+
+function Epsilon(xx, xy, xz, yx, yy, yz, zx, zy, zz)
+    Epsilon(promote(xx, xy, xz, yx, yy, yz, zx, zy, zz)...)
+end
+
 const Permittivity = Union{Number, ZDecEpsilon{<:Number}, Epsilon{<:Number}}
 
 function Epsilon(A::AbstractMatrix)

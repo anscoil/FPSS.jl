@@ -5,7 +5,10 @@ using StaticArrays
 using FPSS.Fields: ScalarModeBasis, VectorialModeBasis, IsotropicModeBasis, project,
                    decompose, recompose, FresnelCoefficients, basis
 
-const λ = 0.8
+# λ is chosen so that no order of the 16×16 grid lies on the light cone of the media of the
+# tests (kz = 0 there, and the admittance is infinite): with λ = 0.8 and ds = 0.1, the
+# orders (2, 0) and (3, 0) are grazing in n = 1 and n = 1.5.
+const λ = 0.77
 const ds = (0.1, 0.1)
 const N = 16
 
