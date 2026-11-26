@@ -16,7 +16,7 @@
 # 10⁻¹². It is computed once by `references/tomo_mstm.py` and kept in `data/`.
 #
 # **Models.** All of them work on the same voxel map of the sample, on a periodic window
-# with absorbing bands at its edges (the reference is a single isolated sphere):
+# with absorbing bands at its edges (the reference is a single isolated case_sphere):
 #
 # | model | what it computes |
 # | --- | --- |
@@ -50,10 +50,10 @@
 # the maps show the polarization x.
 #
 # The first run computes the MSTM references and the models, a few minutes on a CPU for
-# the spheres, longer for the bead; the results are kept in `data/` with their settings,
+# the spheres, longer for the case_bead; the results are kept in `data/` with their settings,
 # and a later run reads them back.
 
-const DEVICE = :cpu          # :gpu with a CUDA GPU (add CUDA to examples/Project.toml)
+const DEVICE = Symbol(get(ENV, "FPSS_DEVICE", "cpu"))   # :gpu: FPSS_DEVICE=gpu, see make_notebooks.jl
 const BEAD_MIRROR = false    # the bead below the mirror: long on a CPU
 
 using FPSS
@@ -286,33 +286,33 @@ nothing #hide
 # structure of the scattered field, and above all on the reflected field, which only the
 # split-step models with reflections compute.
 
-sphere = compute(:sphere);
-sample_section(sphere)
+case_sphere = compute(:sphere);
+sample_section(case_sphere)
 
 # The transmitted field. Top left, the field scattered by the sphere according to MSTM;
 # the other maps show the error of each model with respect to it, all on the same scale.
 # Expected (runs of the paper): about 1.6 % for the BPM, 2 % for SSNP and vFPSS-S0, and
 # 0.15 % for vFPSS-S1 and S, ten times closer to MSTM.
 
-field_maps(sphere; which = :T)
+field_maps(case_sphere; which = :T)
 
 #-
 
-profiles(sphere; which = :T)
+profiles(case_sphere; which = :T)
 
 # The reflected field, much weaker than the transmitted one (compare the color bars):
 # only the vectorial split-step models compute it, the BPM and SSNP propagate forward
 # only. Expected: an error of 7 to 9 %, larger than on T for this small quantity.
 
-field_maps(sphere; which = :R, models = [:S0, :S1, :SN])
+field_maps(case_sphere; which = :R, models = [:S0, :S1, :SN])
 
 #-
 
-profiles(sphere; which = :R, models = [:S0, :S1, :SN])
+profiles(case_sphere; which = :R, models = [:S0, :S1, :SN])
 
 #-
 
-error_table(sphere)
+error_table(case_sphere)
 
 # ## The sphere below a mirror
 #
@@ -321,20 +321,20 @@ error_table(sphere)
 # Expected: about 2.3 % for the BPM, 1.6 % for SSNP, 2.5 % for vFPSS-S0, 0.15 % for
 # vFPSS-S1 and 0.12 % for vFPSS-S.
 
-sphere_mirror = compute(:sphere_mirror);
-sample_section(sphere_mirror)
+case_mirror = compute(:sphere_mirror);
+sample_section(case_mirror)
 
 #-
 
-field_maps(sphere_mirror; which = :R)
+field_maps(case_mirror; which = :R)
 
 #-
 
-profiles(sphere_mirror; which = :R)
+profiles(case_mirror; which = :R)
 
 #-
 
-error_table(sphere_mirror)
+error_table(case_mirror)
 
 # ## The polystyrene bead
 #
@@ -343,32 +343,32 @@ error_table(sphere_mirror)
 # and are not computed; vFPSS-S is the converged solution, with the complex reference
 # index. Expected: about 21 % for the BPM and 27 % for SSNP, against 1.1 % for vFPSS-S.
 
-bead = compute(:bead);
-sample_section(bead)
+case_bead = compute(:bead);
+sample_section(case_bead)
 
 #-
 
-field_maps(bead; which = :T)
+field_maps(case_bead; which = :T)
 
 #-
 
-profiles(bead; which = :T)
+profiles(case_bead; which = :T)
 
 #-
 
-error_table(bead)
+error_table(case_bead)
 
 # The bead below the mirror (`BEAD_MIRROR = true`): the converged solution needs a few
 # hundred iterations of BiCGStab, a couple of minutes on a GPU.
 
 if BEAD_MIRROR
-    bead_mirror = compute(:bead_mirror)
-    field_maps(bead_mirror; which = :R)
+    case_bead_mirror = compute(:bead_mirror)
+    field_maps(case_bead_mirror; which = :R)
 end
 
 #-
 
-BEAD_MIRROR ? error_table(bead_mirror) : nothing
+BEAD_MIRROR ? error_table(case_bead_mirror) : nothing
 
 # ## Summary
 #

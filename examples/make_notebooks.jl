@@ -1,13 +1,24 @@
 # Notebooks of the examples from their Literate sources (literate/*.jl), in examples/:
-#     julia --project=examples examples/make_notebooks.jl                     # without outputs
-#     julia --project=examples examples/make_notebooks.jl --execute           # run, with outputs
-#     julia --project=examples examples/make_notebooks.jl --execute 00 02     # some of them
+#     julia --project=examples examples/make_notebooks.jl                  # all, without outputs
+#     julia --project=examples examples/make_notebooks.jl 01               # some, without outputs
+#     julia --project=examples examples/make_notebooks.jl --execute 00 01  # run, with outputs
+#     julia --project=examples examples/make_notebooks.jl --execute --gpu 01
+# The arguments that are not options select the sources by the start of their name.
+# --gpu runs the computations of the notebooks on the GPU (FPSS_DEVICE=gpu, which the
+# notebooks read; CUDA must be in examples/Project.toml). In Jupyter, start it with
+# FPSS_DEVICE=gpu set, or change DEVICE at the top of the notebook.
 # Executed notebooks run the reference codes: start from the activated conda environment
 # (or set FPSS_PYTHON). The figures and printed outputs are stored in the notebooks.
 using Literate
 
+const OPTIONS = ("--execute", "--gpu")
+for a in ARGS
+    startswith(a, "--") && !(a in OPTIONS) &&
+        error("unknown option $a; options: $(join(OPTIONS, ", "))")
+end
 execute = "--execute" in ARGS
-selected = filter(!=("--execute"), ARGS)
+"--gpu" in ARGS && (ENV["FPSS_DEVICE"] = "gpu")
+selected = filter(a -> !startswith(a, "--"), ARGS)
 sources = filter(sort(readdir(joinpath(@__DIR__, "literate"); join = true))) do file
     endswith(file, ".jl") &&
         (isempty(selected) || any(s -> startswith(basename(file), s), selected))

@@ -9,7 +9,7 @@
 # Start Jupyter from the activated conda environment, so that the reference scripts find
 # its Python (or set FPSS_PYTHON to the Python to use).
 
-const DEVICE = :cpu    # :gpu with a CUDA GPU (add CUDA to examples/Project.toml)
+const DEVICE = Symbol(get(ENV, "FPSS_DEVICE", "cpu"))   # :gpu: FPSS_DEVICE=gpu, see make_notebooks.jl
 
 using FPSS
 using CairoMakie
