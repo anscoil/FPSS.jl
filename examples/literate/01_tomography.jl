@@ -153,7 +153,7 @@ end;
 # The functions below draw, for one case: the section of the sample; the field of MSTM
 # next to the error of each model, |E − E_MSTM|, on a logarithmic scale common to all
 # models, relative to the largest value of the MSTM field shown; the same along the line
-# y = 0, with the error on the phase; and the table of the errors, iterations and times.
+# y = 0; and the table of the errors, iterations and times.
 # The maps cover the object and its surroundings, inside the absorbing bands.
 
 const COLORS = Dict(:mstm => :black, :BPM => :steelblue, :BPMt => :steelblue,
@@ -254,9 +254,8 @@ function field_maps(c; which = :T, models = c.models)
 end
 
 """
-Along y = 0: the field of MSTM, the relative error |E − E_MSTM| / max |E_MSTM| of each
-model, and its error on the phase, |arg(E / E_MSTM)|, where the MSTM field exceeds 10 % of
-its largest value (elsewhere the phase is not defined well).
+Along y = 0: the field of MSTM, and the relative error |E − E_MSTM| / max |E_MSTM| of each
+model (complex: amplitude and phase).
 """
 function profiles(c; which = :T, models = c.models)
     (; ph, W, N, num) = c
@@ -264,7 +263,6 @@ function profiles(c; which = :T, models = c.models)
     keep = findall(abs.(x) .<= W / 2 - num.absorber)
     xk = x[keep]
     j = N ÷ 2 + 1
-    name = which === :T ? "T" : "R"
     E_ref = reference_field(c, which)[keep, j]
     shown = shown_field(c, which, E_ref)
     scale = maximum(shown)
@@ -272,19 +270,14 @@ function profiles(c; which = :T, models = c.models)
     ax1 = Axis(fig[1, 1]; xlabel = "x (µm)", title = "MSTM along y = 0",
                ylabel = which === :T ? "|T − E_inc|" : "|R|")
     ax2 = Axis(fig[1, 2]; xlabel = "x (µm)", yscale = log10,
-               title = "relative error |E − E_MSTM| / max |E_MSTM|")
-    ax3 = Axis(fig[1, 3]; xlabel = "x (µm)", yscale = log10,
-               title = "error on the phase of $name (rad)")
+               title = "relative error |E − E_MSTM| / max |E_MSTM| along y = 0")
     lines!(ax1, xk, shown; color = :black, linewidth = 3)
-    defined = abs.(E_ref) .> 0.1 * maximum(abs, E_ref)
     for m in models
         E = model_field(c, m, which)[keep, j]
         err = max.(abs.(E .- E_ref) ./ scale, 1e-6)
         lines!(ax2, xk, err; color = COLORS[m], linewidth = 2, label = MODEL_LABELS[m])
-        dφ = [d ? max(abs(angle(a / b)), 1e-6) : NaN for (a, b, d) in zip(E, E_ref, defined)]
-        lines!(ax3, xk, dφ; color = COLORS[m], linewidth = 2)
     end
-    Legend(fig[2, 1:3], ax2; orientation = :horizontal, framevisible = false)
+    Legend(fig[1, 3], ax2; framevisible = false)
     fig
 end
 
@@ -335,12 +328,26 @@ field_maps(case_sphere; which = :T)
 
 profiles(case_sphere; which = :T)
 
-# The reflected field, much weaker than the transmitted one (compare the color bars):
-# only the split-step models of FPSS compute it, the BPM and SSNP propagate forward only.
-# Expected: about 40 % for the scalar sFPSS-S, 7 to 9 % for the vectorial ones. This
-# error is larger than on T, and it decreases with the lateral pixel (71 nm here): in the
-# runs of the paper, halving the pixel brings it from 5.7 to 4.5 % (complex reference
-# index), while finer slices, more sub-samples or the anisotropic smoothing change it
+# The reflected field: the light that the sphere sends back toward the source. Only the
+# split-step models of FPSS compute it, the BPM and SSNP propagate forward only.
+# Expected: about 40 % for the scalar sFPSS-S, 7 to 9 % for the vectorial ones.
+#
+# Why is R less accurate than T? Not because the models compute it worse in absolute
+# terms, but because it is a much smaller quantity, measured relative to itself:
+#
+# - the backscattered field is about 300 times weaker than the field scattered forward
+#   (largest values about 0.008 against 2.3, for an incident amplitude 1), while the
+#   absolute errors are comparable, about 0.01 on both (raw fields of the runs of the
+#   paper, line y = 0);
+# - the forward field depends mostly on the phase accumulated through the object, which
+#   the voxels reproduce well; the backward one comes from the variation of the index
+#   along z at the period λ/2n ≈ 0.2 µm (the Bragg condition of backscattering), so it
+#   depends on the position of the surface of the sphere to a few tens of nm, which a
+#   lateral pixel of 71 nm renders less well on its inclined parts.
+#
+# Accordingly, the error on R decreases with the lateral pixel: in the runs of the paper,
+# halving it brings the error from 5.7 to 4.5 % for this sphere and from 8 to 4.7 % for
+# the bead, while finer slices, more sub-samples or the anisotropic smoothing change it
 # little.
 
 field_maps(case_sphere; which = :R, models = [:sSN, :S0, :S1, :SN])
@@ -357,6 +364,9 @@ error_table(case_sphere)
 #
 # The same sphere 0.25 µm below a perfect mirror: the light crosses it, reflects on the
 # mirror, and crosses it again on its way back. All the models now give a returned field.
+# It is dominated by the light transmitted twice through the sphere (largest value about
+# 3.8), the backscattering of the sphere itself being a small part of it: the error is
+# that of a double transmission, as small as on T.
 # Expected: about 2.3 % for the BPM, 1.6 % for SSNP, 1.4 % for sFPSS-S, 2.5 % for
 # vFPSS-S0, 0.15 % for vFPSS-S1 and 0.12 % for vFPSS-S.
 
@@ -384,8 +394,9 @@ error_table(case_mirror)
 # sFPSS-S and 1.1 % for vFPSS-S. Here the reflections inside the bead matter even in the
 # scalar model (SSNP to sFPSS-S), and the polarization brings the rest (sFPSS-S to
 # vFPSS-S). On R: about 8 % for vFPSS-S, which drops to 4.7 % with a pixel of 36 nm
-# instead of 71 nm (runs of the paper), while the scalar solution misses it completely
-# (about 140 %).
+# instead of 71 nm (runs of the paper), for a backscattered field about 34 times weaker
+# than the field scattered forward; the scalar solution misses it completely (about
+# 140 %).
 
 case_bead = compute(:bead);
 sample_section(case_bead)
