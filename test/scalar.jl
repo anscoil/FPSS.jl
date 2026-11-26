@@ -11,7 +11,11 @@ using FPSS: alloc_fp_state, set_sources!
 const C = ComplexF64
 const λ = 0.77              # no grid order on the light cone, see fields.jl
 const ds = (0.1, 0.1)
-const N = 16
+const N = 16                # grid of the adjoint tests: evanescent orders included
+# Grid of the plane-wave tests (slabs, mirrors): the same orders (spacing 0.625/µm), with
+# few pixels, since only one order is lit
+const Np = 4
+const dsp = (0.4, 0.4)
 const k0 = 2π / λ
 
 rand_wave(rng) = ScalarWaveField(randn(rng, C, N, N), randn(rng, C, N, N), ds, λ)
@@ -38,16 +42,16 @@ function dot_test(rng, p, direction)
     abs(lhs - rhs) / abs(lhs)
 end
 
-# Plane wave of grid order (m, 0), amplitude 1: Fourier coefficient N² at [m + 1, 1]
+# Plane wave of grid order (m, 0), amplitude 1: Fourier coefficient Np² at [m + 1, 1]
 function plane_wave(m, n)
-    x = (0:(N - 1)) .* ds[1]
-    E = [cis(2π * m * xi / (N * ds[1])) for xi in x, _ in 1:N]
-    ScalarWaveField(C.(E), ds, λ, n)
+    x = (0:(Np - 1)) .* dsp[1]
+    E = [cis(2π * m * xi / (Np * dsp[1])) for xi in x, _ in 1:Np]
+    ScalarWaveField(C.(E), dsp, λ, n)
 end
 
-amplitude(u, m) = u.E[m + 1, 1] / N^2
+amplitude(u, m) = u.E[m + 1, 1] / Np^2
 
-kz(n, m) = sqrt(complex((k0 * n)^2 - (2π * m / (N * ds[1]))^2))
+kz(n, m) = sqrt(complex((k0 * n)^2 - (2π * m / (Np * dsp[1]))^2))
 
 # Slab n2 of thickness d between two media n1, order m: transmitted amplitude at the
 # exit face and reflected amplitude at the entrance face (E continuous with ∂zE)
@@ -105,12 +109,11 @@ end
     end
 
     @testset "adjoint of the linear operator of a system" begin
-        u0 = plane_wave(1, 1.0)
-        s = BidirectionalSystem(ScalarWaveSource(u0, 1.0),
-                                ScalarWaveSource(zero(u0), 1.4),
-                                ScalarWavePropagator(u0, 0.2, 1.2),
-                                ScalarWaveBPM(u0, 0.5, n_xyz, n0; strang = true),
-                                ScalarWaveBPM(u0, 0.3, n_xyz, 1.0))
+        s = BidirectionalSystem(ScalarWaveSource(u, 1.0),
+                                ScalarWaveSource(zero(u), 1.4),
+                                ScalarWavePropagator(u, 0.2, 1.2),
+                                ScalarWaveBPM(u, 0.5, n_xyz, n0; strang = true),
+                                ScalarWaveBPM(u, 0.3, n_xyz, 1.0))
         @test test_adjoint(s, x -> randn!(rng, x)) < 1e-12
     end
 
@@ -133,7 +136,7 @@ end
 
     @testset "slab: BPM in the medium of the slab (no kick)" begin
         n1, n2, d, nz = 1.0, 1.5, 0.6, 7
-        n_slab = fill(n2, N, N, nz)
+        n_slab = fill(n2, Np, Np, nz)
         for m in (0, 1), strang in (false, true)
             u0 = plane_wave(m, n1)
             ref = airy(n1, n2, d, m)
@@ -149,7 +152,7 @@ end
         u0 = plane_wave(0, n1)
         ref = airy(n1, n2, d, 0)
         function split_error(nz, strang)
-            p = ScalarWaveBPM(u0, d, fill(n2, N, N, nz), n1; strang)
+            p = ScalarWaveBPM(u0, d, fill(n2, Np, Np, nz), n1; strang)
             s = slab_system(u0, n1, p)
             a = amplitudes(propagate(s, GmresSolver(s); rtol = 1e-13), n1, 0)
             abs(a.t - ref.t) + abs(a.r - ref.r)
@@ -164,7 +167,7 @@ end
     @testset "slab: Neumann iterations and GMRES agree" begin
         n1, d, nz = 1.0, 0.6, 30
         u0 = plane_wave(1, n1)
-        layer() = ScalarWaveBPM(u0, d, 1.0 .+ 0.1 .* rand(Xoshiro(2), N, N, nz), n1)
+        layer() = ScalarWaveBPM(u0, d, 1.0 .+ 0.1 .* rand(Xoshiro(2), Np, Np, nz), n1)
         s = slab_system(u0, n1, layer())
         a = amplitudes(propagate(s, GmresSolver(s); rtol = 1e-13), n1, 1)
         s = slab_system(u0, n1, layer())

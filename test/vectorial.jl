@@ -12,7 +12,11 @@ using FPSS: alloc_fp_state
 const C = ComplexF64
 const λ = 0.77              # no grid order on the light cone, see fields.jl
 const ds = (0.1, 0.1)
-const N = 16
+const N = 16                # grid of the adjoint tests: evanescent orders included
+# Grid of the plane-wave tests (slabs, mirrors): the same orders (spacing 0.625/µm), with
+# few pixels, since only one order is lit
+const Np = 4
+const dsp = (0.4, 0.4)
 const k0 = 2π / λ
 
 rand_field(rng) = VectorialField((randn(rng, C, N, N) for _ in 1:4)..., ds, λ)
@@ -38,17 +42,17 @@ function dot_test(rng, p, direction)
 end
 
 # Plane wave of grid order (m, 0) in TE (E⊥ along y) or TM (E⊥ along x), amplitude 1 of
-# E⊥: Fourier coefficient N² at [m + 1, 1] of Ey (TE) or Ex (TM)
+# E⊥: Fourier coefficient Np² at [m + 1, 1] of Ey (TE) or Ex (TM)
 function plane_wave(m, ε, pol)
-    x = (0:(N - 1)) .* ds[1]
-    E = C[cis(2π * m * xi / (N * ds[1])) for xi in x, _ in 1:N]
+    x = (0:(Np - 1)) .* dsp[1]
+    E = C[cis(2π * m * xi / (Np * dsp[1])) for xi in x, _ in 1:Np]
     Z = zero(E)
-    pol === :TE ? VectorialField(Z, E, ds, λ, ε) : VectorialField(E, Z, ds, λ, ε)
+    pol === :TE ? VectorialField(Z, E, dsp, λ, ε) : VectorialField(E, Z, dsp, λ, ε)
 end
 
-amplitude(u, m, pol) = (pol === :TE ? u.Ey : u.Ex)[m + 1, 1] / N^2
+amplitude(u, m, pol) = (pol === :TE ? u.Ey : u.Ex)[m + 1, 1] / Np^2
 
-kz(ε, m) = sqrt(complex(k0^2 * ε - (2π * m / (N * ds[1]))^2))
+kz(ε, m) = sqrt(complex(k0^2 * ε - (2π * m / (Np * dsp[1]))^2))
 
 # Slab ε2 of thickness d between two media ε1: tangential E, admittances kz (TE) and
 # ε/kz (TM)
@@ -115,7 +119,7 @@ solve(s) = propagate(s, GmresSolver(s); rtol = 1e-13)
         for m in (0, 1), pol in (:TE, :TM), opt in options
             u0 = plane_wave(m, ε1, pol)
             ref = airy(ε1, ε2, d, m, pol)
-            p = VectorialBPM(u0, d, fill(ε2, N, N, nz), ε2; opt...)
+            p = VectorialBPM(u0, d, fill(ε2, Np, Np, nz), ε2; opt...)
             a = amplitudes(solve(slab_system(u0, ε1, p)), ε1, m, pol)
             @test a.t ≈ ref.t rtol = 1e-10
             @test a.r ≈ ref.r rtol = 1e-10
@@ -128,7 +132,7 @@ solve(s) = propagate(s, GmresSolver(s); rtol = 1e-13)
             u0 = plane_wave(m, ε1, pol)
             ref = airy(ε1, ε2, d, m, pol)
             function split_error(nz)
-                p = VectorialBPM(u0, d, fill(ε2, N, N, nz), ε1; strang = true)
+                p = VectorialBPM(u0, d, fill(ε2, Np, Np, nz), ε1; strang = true)
                 a = amplitudes(solve(slab_system(u0, ε1, p)), ε1, m, pol)
                 abs(a.t - ref.t) + abs(a.r - ref.r)
             end
@@ -140,7 +144,7 @@ solve(s) = propagate(s, GmresSolver(s); rtol = 1e-13)
 
     @testset "isotropic and diagonal tensor permittivities agree" begin
         nz = 8
-        ε = 1.8 .+ 0.4 .* rand(Xoshiro(4), N, N, nz)
+        ε = 1.8 .+ 0.4 .* rand(Xoshiro(4), Np, Np, nz)
         εt = [ZDecEpsilon(e, 0.0, 0.0, e, e) for e in ε]
         u0 = plane_wave(1, 1.0, :TM)
         a = solve(slab_system(u0, 1.0, VectorialBPM(u0, 0.5, ε, 1.0; symmetric = true)))
