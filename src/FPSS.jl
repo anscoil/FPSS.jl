@@ -58,6 +58,11 @@ using .Solvers: IterativeStats, record!
 include("system/solvers.jl")
 include("system/chainrules.jl")
 
+include("geometry/smoothing.jl")
+
+export planar_fill, PlanarFill, Supersample, SmoothingMap, paint!, kottke_tensor
+export smoothed_permittivity
+
 export BidirectionalSystem, propagate, fp_solve!, fp_solve_adjoint!, test_adjoint
 export GmresSolver, BicgstabSolver, IdrsSolver, GmresDRSolver, GcrotSolver
 

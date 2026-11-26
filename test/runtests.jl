@@ -8,5 +8,6 @@ using FPSS
     include("solvers.jl")
     include("gradient.jl")
     include("unidirectional.jl")
+    include("smoothing.jl")
     include("reference.jl")
 end
