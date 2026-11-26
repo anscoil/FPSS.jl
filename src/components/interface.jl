@@ -86,6 +86,20 @@ set_sources!(::Any, ::Bool) = nothing
 
 # Sources at both ends of a system: the affine terms of the fixed point. A source emits
 # a given field into the system, and combines it with the field that reaches it.
+#
+# Projection. A source with a medium (ScalarWaveSource, VectorialSource) keeps only the
+# modes that leave the system through it: the output source keeps the forward modes of
+# the field arriving at the exit face (and adds the backward modes of its own field), the
+# input source the backward modes of the field arriving at the entrance face (and adds the
+# forward modes of its own field). Its adjoint applies the adjoint projection, which
+# annihilates the adjoint fields of the other direction in the same medium:
+# decompose(m, ·, Backward) ∘ recompose(m, ·, Forward) = 0 (biorthogonality of the modes),
+# so recompose_adjoint(m, ·, Forward) ∘ decompose_adjoint(m, ·, Backward) = 0. A source
+# without medium (ScalarSource) has nothing to project: its field has one direction, and
+# it passes the arriving field through unchanged.
+#
+# The gradient of FluxOptics relies on the projection (see system/chainrules.jl); the one
+# of FPSS does not.
 
 abstract type AbstractBidirectionalSource{U} end
 

@@ -43,6 +43,16 @@ end
 # The cotangents pass from one adjoint pass to the other through the state, out of sight of
 # Zygote, which skips the pullbacks of an output without cotangent: with a state, the
 # pullback gives zero fields to both outputs, so that both adjoint passes run.
+#
+# FluxOptics gives them instead the two fields of one more adjoint round trip from λ (the
+# adjoint of the backward pass at the exit face for uf, of the forward pass at the
+# entrance face for ur). They are never empty, which also makes both adjoint passes run,
+# but they are not zero: they reach the pullbacks of the sources, whose adjoint
+# projection annihilates them, each being an adjoint field of the other direction in the
+# medium of the source (see Projection in components/interface.jl). This holds for every
+# source of FluxOptics; with a source without projection (ScalarSource), the fields would
+# enter the components and the gradient would be wrong. The zero fields need no
+# projection, and spare that round trip.
 function ChainRulesCore.rrule(::typeof(apply_implicit), ufr, s, solver; kwargs...)
     function pullback(∂u_out)
         isempty(s.fp_state) && return NoTangent(), ZeroTangent(), NoTangent(), NoTangent()
