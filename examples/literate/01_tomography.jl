@@ -22,11 +22,15 @@
 # | --- | --- |
 # | BPM | beam propagation method: angular-spectrum propagation and phase screens, scalar, forward only |
 # | SSNP | split-step non-paraxial method: scalar wave equation, second order in z, forward only |
+# | sFPSS-S | scalar split-step of FPSS, converged fixed point: the best that a scalar model gives |
 # | vFPSS-S0 | vectorial split-step of FPSS, forward pass only |
 # | vFPSS-S1 | the same with the single reflections: one round trip of the fixed point |
 # | vFPSS-S | the converged fixed point: all multiple reflections |
 #
-# The forward models have no reflected field. In front of the mirror, the BPM and SSNP go
+# SSNP is the published method, the usual forward model of diffraction tomography;
+# sFPSS-S is the best scalar solution, with all the reflections, so that the comparison
+# separates what the polarization brings from what the reflections bring. The forward
+# models have no reflected field. In front of the mirror, the BPM and SSNP go
 # down to the mirror and back up (double pass, as rMSBP), with no reflection by the
 # sphere itself.
 #
@@ -68,8 +72,7 @@ if DEVICE === :gpu
     using CUDA
 end
 device = DEVICE === :gpu ? CUDA.cu : identity
-set_theme!(fontsize = 15, Axis = (; titlefont = :regular))
-nothing #hide
+set_theme!(fontsize = 15, Axis = (; titlefont = :regular));
 
 # ## Cases and their computation
 #
@@ -77,20 +80,20 @@ nothing #hide
 # `tomography/phantoms.toml`), width of the absorbing bands (µm), models. The defaults of
 # `numerics` (tomography/tomography.jl) give slices of 20 nm and the reference index of
 # the split-step models equal to that of the water. The bead needs finer slices and, for
-# the converged solution, a complex reference index 1.33 + 0.1i, with which the Krylov
-# solver (BiCGStab) converges despite the contrast.
+# the converged solutions (vFPSS-S and sFPSS-S), a complex reference index 1.33 + 0.1i,
+# with which the Krylov solver (BiCGStab) converges despite the contrast.
 
 const BEAD = (; n0_re = 1.33, gauge_im = 0.1, dz = 0.01, step = 2, solver = "bicgstab",
               itmax = 1500)
 const CASES = Dict(
     :sphere => (; phantom = "sphere", window = 2, absorber = 2.0,
-                models = [:BPM, :T0, :S0, :S1, :SN]),
+                models = [:BPM, :T0, :sSN, :S0, :S1, :SN]),
     :sphere_mirror => (; phantom = "sphere", window = 2, absorber = 2.0, mirror_gap = 0.25,
-                       models = [:BPM, :T0, :S0, :S1, :SN]),
+                       models = [:BPM, :T0, :sSN, :S0, :S1, :SN]),
     :bead => (; phantom = "bead", window = 4, absorber = 2.0, BEAD...,
-              models = [:BPM, :T0, :S]),
+              models = [:BPM, :T0, :sS, :S]),
     :bead_mirror => (; phantom = "bead", window = 4, absorber = 2.0, mirror_gap = 0.25,
-                     BEAD..., models = [:BPM, :T0, :S]),
+                     BEAD..., models = [:BPM, :T0, :sS, :S]),
 )
 
 """Settings of a case: phantom (with its mirror), window, numerical parameters."""
@@ -143,19 +146,20 @@ function compute_case(id; force::Bool = false)
     serialize(path, stored)
     write(path * ".json", key)
     (; c..., stored...)
-end
-nothing #hide
+end;
 
 # ## Figures and tables
 #
 # The functions below draw, for one case: the section of the sample; the field of MSTM
-# next to the error of each model, |E − E_MSTM|, all on the same color scale; the
-# profiles of the fields along the line y = 0; and the table of the errors, iterations and
-# times. The maps cover the object and its surroundings, inside the absorbing bands.
+# next to the error of each model, |E − E_MSTM|, on a logarithmic scale common to all
+# models, relative to the largest value of the MSTM field shown; the same along the line
+# y = 0, with the error on the phase; and the table of the errors, iterations and times.
+# The maps cover the object and its surroundings, inside the absorbing bands.
 
 const COLORS = Dict(:mstm => :black, :BPM => :steelblue, :BPMt => :steelblue,
-                    :T0 => :darkorange, :S0 => :mediumpurple, :S1 => :seagreen,
-                    :S => :firebrick, :SN => :firebrick)
+                    :T0 => :darkorange, :sS => :goldenrod, :sSN => :goldenrod,
+                    :S0 => :mediumpurple, :S1 => :seagreen, :S => :firebrick,
+                    :SN => :firebrick)
 
 """Section y = 0 of the voxelized sample, with the planes of the comparison."""
 function sample_section(c)
@@ -196,15 +200,24 @@ reference_field(c, which) = main_field(c, c.ref[which === :T ? "T" : "R"])
 model_field(c, m, which) = main_field(c, getproperty(c.res[m], which))
 
 """Whether a model computes a reflected field (the forward ones do in front of a mirror)."""
-reflects(c, m) = is_mirror(c.ph) || m in (:S0, :S1, :S, :SN, :sSN)
+reflects(c, m) = is_mirror(c.ph) || m in (:S0, :S1, :S, :SN, :sS, :sSN)
 
 """Errors of the models of a case (rms over the two polarizations), by model."""
 case_errors(c) = Dict(m => rms_errors(c.res[m], c.ref, c.ph, c.W, c.N, c.num)
                       for m in c.models)
 
 """
-The field of MSTM (scattered part for T: E − E_inc) and the error |E − E_MSTM| of each
-model, on a common color scale for the errors; the error of each model in its title.
+The field shown for MSTM: the scattered part |T - E_inc| for T, |R| for R; the errors
+are relative to its largest value.
+"""
+shown_field(c, which, E_ref) = which === :T ? abs.(E_ref .- 1) : abs.(E_ref)
+
+const ERROR_RANGE = (1e-4, 1.0)    # relative errors shown, logarithmic scale
+
+"""
+The field of MSTM (scattered part for T) and the relative error of each model,
+|E − E_MSTM| / max |E_MSTM|, on a common logarithmic scale; the error in the pupil of each
+model in its title.
 """
 function field_maps(c; which = :T, models = c.models)
     (; ph, W, N) = c
@@ -213,52 +226,65 @@ function field_maps(c; which = :T, models = c.models)
     xs = x[keep]
     crop(F) = F[keep, keep]
     E_ref = crop(reference_field(c, which))
-    shown = which === :T ? abs.(E_ref .- 1) : abs.(E_ref)
-    errs = [abs.(crop(model_field(c, m, which)) .- E_ref) for m in models]
+    shown = shown_field(c, which, E_ref)
+    scale = maximum(shown)
     e = case_errors(c)
-    ncol = 3
+    ncol = 4
     nrow = cld(1 + length(models), ncol)
-    fig = Figure(size = (1200, 330 * nrow + 30))
+    fig = Figure(size = (1350, 320 * nrow + 30))
     cell(k) = fig[fldmod1(k, ncol)...]
     axis(k, title) = Axis(cell(k); title, aspect = DataAspect(),
                           xlabel = k > (nrow - 1) * ncol ? "x (µm)" : "",
                           ylabel = mod1(k, ncol) == 1 ? "y (µm)" : "")
     ax = axis(1, which === :T ? "MSTM: scattered field |T − E_inc|" :
                  "MSTM: reflected field |R|")
-    hm = heatmap!(ax, xs, xs, shown; colormap = :inferno)
-    emax = maximum(maximum, errs)
+    hm = heatmap!(ax, xs, xs, shown; colormap = :viridis)
     hme = nothing
-    for (k, (m, err)) in enumerate(zip(models, errs))
+    for (k, m) in enumerate(models)
+        err = abs.(crop(model_field(c, m, which)) .- E_ref) ./ scale
         v = getproperty(e[m], which)
         ax = axis(k + 1, @sprintf("%s: error %s", MODEL_LABELS[m], percent(v)))
-        hme = heatmap!(ax, xs, xs, err; colormap = :inferno, colorrange = (0, emax))
+        hme = heatmap!(ax, xs, xs, clamp.(err, ERROR_RANGE...); colormap = :inferno,
+                       colorscale = log10, colorrange = ERROR_RANGE)
     end
     Colorbar(fig[1:nrow, ncol + 1], hm; label = "MSTM (incident amplitude 1)")
-    Colorbar(fig[1:nrow, ncol + 2], hme; label = "error |E − E_MSTM|")
+    Colorbar(fig[1:nrow, ncol + 2], hme; label = "|E − E_MSTM| / max |E_MSTM|",
+             scale = log10)
     fig
 end
 
-"""Modulus and phase of the field along y = 0, MSTM and the models."""
+"""
+Along y = 0: the field of MSTM, the relative error |E − E_MSTM| / max |E_MSTM| of each
+model, and its error on the phase, |arg(E / E_MSTM)|, where the MSTM field exceeds 10 % of
+its largest value (elsewhere the phase is not defined well).
+"""
 function profiles(c; which = :T, models = c.models)
     (; ph, W, N, num) = c
     x = collect(window_axis(W, N))
     keep = findall(abs.(x) .<= W / 2 - num.absorber)
+    xk = x[keep]
     j = N ÷ 2 + 1
-    fig = Figure(size = (1100, 430))
     name = which === :T ? "T" : "R"
-    ax1 = Axis(fig[1, 1]; xlabel = "x (µm)", ylabel = "|$name|",
-               title = "modulus of $name along y = 0")
-    ax2 = Axis(fig[1, 2]; xlabel = "x (µm)", ylabel = "phase (rad)",
-               title = "phase of $name along y = 0")
-    for m in (:mstm, models...)
-        F = m === :mstm ? reference_field(c, which) : model_field(c, m, which)
-        f = F[keep, j]
-        label = m === :mstm ? "MSTM" : MODEL_LABELS[m]
-        lw = m === :mstm ? 3.5 : 1.8
-        lines!(ax1, x[keep], abs.(f); color = COLORS[m], linewidth = lw, label)
-        lines!(ax2, x[keep], angle.(f); color = COLORS[m], linewidth = lw)
+    E_ref = reference_field(c, which)[keep, j]
+    shown = shown_field(c, which, E_ref)
+    scale = maximum(shown)
+    fig = Figure(size = (1350, 450))
+    ax1 = Axis(fig[1, 1]; xlabel = "x (µm)", title = "MSTM along y = 0",
+               ylabel = which === :T ? "|T − E_inc|" : "|R|")
+    ax2 = Axis(fig[1, 2]; xlabel = "x (µm)", yscale = log10,
+               title = "relative error |E − E_MSTM| / max |E_MSTM|")
+    ax3 = Axis(fig[1, 3]; xlabel = "x (µm)", yscale = log10,
+               title = "error on the phase of $name (rad)")
+    lines!(ax1, xk, shown; color = :black, linewidth = 3)
+    defined = abs.(E_ref) .> 0.1 * maximum(abs, E_ref)
+    for m in models
+        E = model_field(c, m, which)[keep, j]
+        err = max.(abs.(E .- E_ref) ./ scale, 1e-6)
+        lines!(ax2, xk, err; color = COLORS[m], linewidth = 2, label = MODEL_LABELS[m])
+        dφ = [d ? max(abs(angle(a / b)), 1e-6) : NaN for (a, b, d) in zip(E, E_ref, defined)]
+        lines!(ax3, xk, dφ; color = COLORS[m], linewidth = 2)
     end
-    Legend(fig[2, 1:2], ax1; orientation = :horizontal, framevisible = false)
+    Legend(fig[2, 1:3], ax2; orientation = :horizontal, framevisible = false)
     fig
 end
 
@@ -285,8 +311,7 @@ function error_table(c)
                      " | $(r.niter) | $(@sprintf("%.2f", r.time)) |")
     end
     Markdown.parse(join(lines, "\n"))
-end
-nothing #hide
+end;
 
 # ## The weak sphere
 #
@@ -300,8 +325,9 @@ sample_section(case_sphere)
 
 # The transmitted field. Top left, the field scattered by the sphere according to MSTM;
 # the other maps show the error of each model with respect to it, all on the same scale.
-# Expected (runs of the paper): about 1.6 % for the BPM, 2 % for SSNP and vFPSS-S0, and
-# 0.15 % for vFPSS-S1 and S, ten times closer to MSTM.
+# Expected (runs of the paper): about 1.6 % for the BPM, 2 % for SSNP, sFPSS-S and
+# vFPSS-S0, and 0.15 % for vFPSS-S1 and S, ten times closer to MSTM. The converged scalar
+# solution does no better than SSNP: on T, the gain comes from the vectorial model.
 
 field_maps(case_sphere; which = :T)
 
@@ -310,14 +336,18 @@ field_maps(case_sphere; which = :T)
 profiles(case_sphere; which = :T)
 
 # The reflected field, much weaker than the transmitted one (compare the color bars):
-# only the vectorial split-step models compute it, the BPM and SSNP propagate forward
-# only. Expected: an error of 7 to 9 %, larger than on T for this small quantity.
+# only the split-step models of FPSS compute it, the BPM and SSNP propagate forward only.
+# Expected: about 40 % for the scalar sFPSS-S, 7 to 9 % for the vectorial ones. This
+# error is larger than on T, and it decreases with the lateral pixel (71 nm here): in the
+# runs of the paper, halving the pixel brings it from 5.7 to 4.5 % (complex reference
+# index), while finer slices, more sub-samples or the anisotropic smoothing change it
+# little.
 
-field_maps(case_sphere; which = :R, models = [:S0, :S1, :SN])
+field_maps(case_sphere; which = :R, models = [:sSN, :S0, :S1, :SN])
 
 #-
 
-profiles(case_sphere; which = :R, models = [:S0, :S1, :SN])
+profiles(case_sphere; which = :R, models = [:sSN, :S0, :S1, :SN])
 
 #-
 
@@ -327,8 +357,8 @@ error_table(case_sphere)
 #
 # The same sphere 0.25 µm below a perfect mirror: the light crosses it, reflects on the
 # mirror, and crosses it again on its way back. All the models now give a returned field.
-# Expected: about 2.3 % for the BPM, 1.6 % for SSNP, 2.5 % for vFPSS-S0, 0.15 % for
-# vFPSS-S1 and 0.12 % for vFPSS-S.
+# Expected: about 2.3 % for the BPM, 1.6 % for SSNP, 1.4 % for sFPSS-S, 2.5 % for
+# vFPSS-S0, 0.15 % for vFPSS-S1 and 0.12 % for vFPSS-S.
 
 case_mirror = compute(:sphere_mirror);
 sample_section(case_mirror)
@@ -349,8 +379,10 @@ error_table(case_mirror)
 #
 # A bead of 3 µm, Δn = 0.26, with a phase delay of about 9 rad through its center. The
 # truncations vFPSS-S0 and S1, in the real reference index, diverge on such a contrast
-# and are not computed; vFPSS-S is the converged solution, with the complex reference
-# index. Expected: about 21 % for the BPM and 27 % for SSNP, against 1.1 % for vFPSS-S.
+# and are not computed; sFPSS-S and vFPSS-S are the converged solutions, with the complex
+# reference index. Expected: about 21 % for the BPM and 27 % for SSNP, against 1.1 % for
+# vFPSS-S on T; about 8 % for vFPSS-S on R, which drops to 4.7 % with a pixel of 36 nm
+# instead of 71 nm (runs of the paper). sFPSS-S has not been run on the bead before.
 
 case_bead = compute(:bead);
 sample_section(case_bead)
@@ -362,6 +394,14 @@ field_maps(case_bead; which = :T)
 #-
 
 profiles(case_bead; which = :T)
+
+#-
+
+field_maps(case_bead; which = :R, models = [:sS, :S])
+
+#-
+
+profiles(case_bead; which = :R, models = [:sS, :S])
 
 #-
 
@@ -378,6 +418,10 @@ end
 
 #-
 
+BEAD_MIRROR ? profiles(case_bead_mirror; which = :R) : nothing
+
+#-
+
 BEAD_MIRROR ? error_table(case_bead_mirror) : nothing
 
 # ## Summary
@@ -387,21 +431,23 @@ BEAD_MIRROR ? error_table(case_bead_mirror) : nothing
 # reflected field).
 
 let order = [:sphere, :sphere_mirror, :bead, :bead_mirror]
-    lines = ["| case | " * join((MODEL_LABELS[m] for m in (:BPM, :T0, :S0, :S1, :SN)), " | ") * " |",
-             "|" * repeat(" --- |", 6)]
+    columns = (:BPM, :T0, :sSN, :S0, :S1, :SN)
+    lines = ["| case | " * join((MODEL_LABELS[m] for m in columns), " | ") * " |",
+             "|" * repeat(" --- |", 1 + length(columns))]
     for id in filter(in(keys(COMPUTED)), order)
         c = COMPUTED[id]
         e = case_errors(c)
         mirror = is_mirror(c.ph)
         cell(m) = begin
-            k = m === :SN && !(m in c.models) ? :S : m
+            k = m === :SN && !(m in c.models) ? :S :
+                m === :sSN && !(m in c.models) ? :sS : m
             k in c.models || return "—"
             T = mirror ? "" : "T " * percent(e[k].T)
             R = reflects(c, k) ? "R " * percent(e[k].R) : "R none"
             mirror ? R : "$T, $R"
         end
         push!(lines, "| $(c.ph.description)$(mirror ? ", below the mirror" : "") | " *
-                     join((cell(m) for m in (:BPM, :T0, :S0, :S1, :SN)), " | ") * " |")
+                     join((cell(m) for m in columns), " | ") * " |")
     end
     Markdown.parse(join(lines, "\n"))
 end

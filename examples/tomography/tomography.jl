@@ -7,6 +7,7 @@
 #   :SN   vFPSS-S   vectorial, Neumann iterations until neumann_rtol (real gauge)
 #   :S1   vFPSS-S1  vectorial, one round trip from zero (single reflections), real gauge
 #   :S0   vFPSS-S0  vectorial, forward pass alone, real gauge
+#   :sS   sFPSS-S   scalar, converged fixed point (Krylov solver)
 #   :sSN  sFPSS-S   scalar, Neumann iterations until neumann_rtol (real gauge)
 #   :T0   sFPSS-T0  scalar, transfer form, one forward pass: the forward SSNP
 #   :BPM  AS-BPM    beam propagation, angular spectrum, phase screens exp(i·k0·Δn·dz)
@@ -32,7 +33,7 @@ include(joinpath(@__DIR__, "..", "shapes.jl"))
 const TOMOGRAPHY = @__DIR__
 
 const MODEL_LABELS = Dict(:S => "vFPSS-S", :SN => "vFPSS-S", :S1 => "vFPSS-S1",
-                          :S0 => "vFPSS-S0", :sSN => "sFPSS-S", :T0 => "SSNP",
+                          :S0 => "vFPSS-S0", :sS => "sFPSS-S", :sSN => "sFPSS-S", :T0 => "SSNP",
                           :BPM => "BPM", :BPMt => "BPM 1/cos θ")
 const MODEL_DESCRIPTIONS = Dict(
     :BPM => "beam propagation: scalar, forward only",
@@ -42,8 +43,9 @@ const MODEL_DESCRIPTIONS = Dict(
     :S1 => "vectorial split-step, single reflections",
     :SN => "vectorial split-step, converged (multiple reflections)",
     :S => "vectorial split-step, converged (multiple reflections)",
-    :sSN => "scalar split-step, converged")
-const SCALAR_MODELS = (:sSN, :T0, :BPM, :BPMt)
+    :sS => "scalar split-step, converged (multiple reflections)",
+    :sSN => "scalar split-step, converged (multiple reflections)")
+const SCALAR_MODELS = (:sS, :sSN, :T0, :BPM, :BPMt)
 
 # ---------------------------------------------------------------------------------------
 # Phantoms
@@ -445,6 +447,7 @@ function run_models(ph, W, N, num, ε; models, verbose::Bool = true)
         model === :SN ? run_vectorial(ε, ph, W, N, real_gauge(num); p = :neumann) :
         model === :S1 ? run_vectorial(ε, ph, W, N, real_gauge(num); p = 1) :
         model === :S0 ? run_vectorial(ε, ph, W, N, real_gauge(num); p = 0) :
+        model === :sS ? run_scalar(n, ph, W, N, num) :
         model === :sSN ? run_scalar(n, ph, W, N, real_gauge(num); p = :neumann) :
         model === :T0 ? run_scalar(n, ph, W, N, num; p = 0, stateful = false) :
         model === :BPM ? run_bpm(n, ph, W, N, num) :
