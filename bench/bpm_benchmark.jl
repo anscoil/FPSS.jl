@@ -48,9 +48,9 @@ function run_case(N, nz; λ = 0.5, ds = (0.1, 0.1), L = 10.0, n0 = 1.33, m = 3)
     back_fo = FO.AS_BPM(u_fo, L, n0, reverse(dn; dims = 3))
     fwd_fo() = FO.propagate!(copy(u_fo), bpm_fo)
     function rmsbp_fo()
-        u = FO.propagate!(copy(u_fo), bpm_fo)
-        u.electric .*= -1
-        FO.propagate!(u, back_fo)
+        local v = FO.propagate!(copy(u_fo), bpm_fo)
+        v.electric .*= -1
+        FO.propagate!(v, back_fo)
     end
     train_fo = FO.AS_BPM(u_fo, L, n0, dn; use_cache = false, trainable = true,
                          buffered = true)
@@ -66,7 +66,7 @@ function run_case(N, nz; λ = 0.5, ds = (0.1, 0.1), L = 10.0, n0 = 1.33, m = 3)
     fwd_hand() = FPSS.propagate!(copy(u), nothing, bpm, FPSS.Forward())
     rmsbp() = FPSS.propagate(s_mirror, nothing)
     function rmsbp_hand()
-        v = FPSS.propagate!(copy(u), nothing, bpm, FPSS.Forward())
+        local v = FPSS.propagate!(copy(u), nothing, bpm, FPSS.Forward())
         v.E .*= -1
         FPSS.propagate!(v, nothing, bpm, FPSS.Backward())
     end

@@ -132,9 +132,9 @@ function uni_reference_cases(P, Random)
     obliquity = 1 / sqrt(1 - (kx / k)^2)
     if nameof(P) === :FluxOptics
         function bpm(dn)
-            u = P.ScalarField(copy(E), REF_DS, REF_λ)
-            P.propagate!(u, P.AS_BPM(u, d, nm, dn))
-            copy(u.electric)
+            local v = P.ScalarField(copy(E), REF_DS, REF_λ)
+            P.propagate!(v, P.AS_BPM(v, d, nm, dn))
+            copy(v.electric)
         end
         u = P.ScalarField(copy(E), REF_DS, REF_λ)
         P.propagate!(u, P.AS_BPM(u, d, nm, dn))
@@ -145,8 +145,8 @@ function uni_reference_cases(P, Random)
     else
         u0 = P.ScalarField(E, REF_DS, REF_λ)
         function transmitted(p)
-            s = P.BidirectionalSystem(P.ScalarSource(u0), p)
-            P.electric_field(P.propagate(s, nothing).transmitted)
+            local t = P.BidirectionalSystem(P.ScalarSource(u0), p)
+            P.electric_field(P.propagate(t, nothing).transmitted)
         end
         s = P.BidirectionalSystem(P.ScalarSource(u0), P.ASBPM(u0, d, dn, nm), P.Mirror(u0))
         Dict("bpm" => (; E = transmitted(P.ASBPM(u0, d, dn, nm))),
