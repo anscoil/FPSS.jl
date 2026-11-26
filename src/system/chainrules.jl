@@ -40,15 +40,17 @@ function set_adjoint_source!(p::ScalarWaveSource, ∂u)
     p.u0
 end
 
+# The cotangents pass from one adjoint pass to the other through the state, out of sight of
+# Zygote, which skips the pullbacks of an output without cotangent: with a state, the
+# pullback gives zero fields to both outputs, so that both adjoint passes run.
 function ChainRulesCore.rrule(::typeof(apply_implicit), ufr, s, solver; kwargs...)
     function pullback(∂u_out)
-        isempty(s.fp_state) || begin
-            ∂uf, ∂ur = ∂u_out isa AbstractZero ? (∂u_out, ∂u_out) : ∂u_out
-            set_adjoint_source!(s.s_in_adj, ∂ur)
-            set_adjoint_source!(s.s_out_adj, ∂uf)
-            copyto!(s.tmp_state, fp_solve_adjoint!(s, solver; kwargs...))
-        end
-        return NoTangent(), ZeroTangent(), NoTangent(), NoTangent()
+        isempty(s.fp_state) && return NoTangent(), ZeroTangent(), NoTangent(), NoTangent()
+        ∂uf, ∂ur = ∂u_out isa AbstractZero ? (∂u_out, ∂u_out) : ∂u_out
+        set_adjoint_source!(s.s_in_adj, ∂ur)
+        set_adjoint_source!(s.s_out_adj, ∂uf)
+        copyto!(s.tmp_state, fp_solve_adjoint!(s, solver; kwargs...))
+        return NoTangent(), map(zero, ufr), NoTangent(), NoTangent()
     end
     return ufr, pullback
 end
