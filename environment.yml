@@ -1,0 +1,24 @@
+# Python environment of the reference codes called by the notebooks (examples/):
+# FMMAX (rigorous coupled-wave analysis), FDTDX (finite differences in the time domain),
+# MSTM (multiple sphere T matrix, Fortran, compiled by examples/references/build_mstm.py),
+# miepython (single sphere). The versions are those of the paper.
+#     conda env create -f environment.yml
+#     conda activate fpss
+# JAX is installed for the CPU. On a CUDA GPU, add: pip install "jax[cuda12]==0.12.0.1"
+name: fpss
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - numpy
+  - matplotlib
+  - jupyterlab
+  - git
+  - gfortran        # MSTM (Linux, macOS)
+  - pip
+  - pip:
+      - jax==0.12.0.1
+      - jaxlib==0.12.0.1
+      - fmmax==1.7.1
+      - fdtdx==0.6.3
+      - miepython==3.3.1

@@ -1,0 +1,13 @@
+[deps]
+CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
+FPSS = "ef50377b-012f-4835-919e-b197f3479f03"
+IJulia = "7073ff75-c697-5162-941a-fcdaad2a7d2a"
+JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
+Literate = "98b081ad-f1c9-55d3-8b20-4c87d4299306"
+NPZ = "15e1cf62-19b3-5cfa-8e77-841668bca605"
+
+[sources]
+FPSS = {path = ".."}
+
+[compat]
+julia = "1.12"

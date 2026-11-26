@@ -6,3 +6,6 @@ Manifest.toml
 .DS_Store
 bench/Project.toml
 bench/Manifest.toml
+examples/references/ext/
+examples/data/
+examples/Manifest.toml
