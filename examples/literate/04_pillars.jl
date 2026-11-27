@@ -193,18 +193,6 @@ convergence_figure(rows, fmmax_errors, unc_straight)
 
 run_table([("vFPSS-S, $(c.Nx) px, $(c.smoothing)", c.num, c.res) for c in convergence])
 
-# The same runs as error against time, for FMMAX and vFPSS-S with Kottke's smoothing. Two
-# angles give only four solves to vFPSS-S, which then uses at most four threads, whereas
-# FMMAX uses all the cores given to it in each eigensolve; the comparison of the 19 angles
-# above is fairer.
-
-cost_figure(vcat([(; code = "FMMAX", label = "$(Int(only(f["num_terms"]))) terms",
-                   time = only(f["t_solve"]), error = jones_error(jones(f), T_paper))
-                  for f in values(fmmax_runs)],
-                 [(; code = "vFPSS-S", label = "$(c.Nx) px", time = c.res.wall, r.error)
-                  for (c, r) in zip(convergence, rows) if c.smoothing === :kottke]),
-            unc_straight; title = "straight pillar, θ = 0 and 45°")
-
 # ## The scalloped pillar
 #
 # For this pillar, FMMAX needs a staircase of L layers, each at the profile of its
@@ -253,34 +241,37 @@ jones_table(vcat(["reference of the paper" => T_scallop[1, :, :]],
 
 # ### The scalloped pillar as it rotates
 #
-# The mask of the scalloped pillar, 160 × 340 nm, was chosen in the paper so that its
-# response stays close to that of the straight pillar of 150 × 300 nm, as a fabricated
-# pillar would approximate a designed one. The figure compares the two pillars as they
-# rotate, both computed by vFPSS-S with 40 pixels per side over the 19 angles; a scan of
-# FMMAX over 19 angles would take several minutes for the scalloped pillar, whose
-# agreement with vFPSS-S is checked above at θ = 0. The phases are taken relative to that
-# of Txx at θ = 0 for each pillar, since the propagation phases through the two pillars
-# differ.
+# The same comparison of the curves as for the straight pillar. vFPSS-S is computed with
+# 40 pixels per side over the 19 angles. FMMAX needs a staircase here, and each angle
+# costs it about 20 s on 6 cores with 401 terms and 48 layers, an error of about
+# 1.6×10⁻² at θ = 0: it is computed every 10°, about three minutes.
+
+const THETAS_SCALLOP = collect(0.0:10.0:90.0)
+ref_scallop = fmmax_pillar(scalloped, THETAS_SCALLOP, 400; layers = 48);
+
+#-
 
 num_scallop_rot = pillar_numerics(scalloped; Nx = 40)
 scallop_rotation = cached("pillars_scalloped_rotation", (num_scallop_rot, THETAS)) do
     warm_up(scalloped; device)
     solve_angles(scalloped, num_scallop_rot, deg2rad.(THETAS); device, ntasks)
 end
-pillars_rotation_figure(rotation, scallop_rotation)
+rotation_figure(scallop_rotation, ref_scallop; label_ref = "FMMAX (48 layers)")
 
-# In the runs of the paper, the transmitted power |Txx|² at θ = 0 is 0.947 for the
-# straight pillar and 0.971 for the scalloped one, and the retardance arg(Txx/Tyy) is
-# 0.506π and 0.479π. At 45°, the power converted to the cross polarization is 0.495 and
-# 0.457. Once their propagation phases are aligned, the two Jones matrices differ by
-# about 5×10⁻² at θ = 0 and 3×10⁻² at 45°.
+# In the runs of the paper, vFPSS-S with 40 pixels and FMMAX with 401 terms and 48 layers
+# differ by at most 1.7×10⁻² at 0, 22.5 and 45°, and their errors against the reference
+# at θ = 0 are 2.0×10⁻² and 1.6×10⁻².
 
-common_phase(T, T0) = T .* cis(-angle(tr(T[1, :, :]) / tr(T0[1, :, :])))
-aligned = common_phase(scallop_rotation.T, rotation.T)
-@printf("scalloped against straight, common phase removed: max |ΔT| = %.1e\n",
-        jones_error(aligned, rotation.T))
-jones_table(["straight, θ = 0" => rotation.T[1, :, :],
-             "scalloped, θ = 0" => scallop_rotation.T[1, :, :]])
+common = [findfirst(==(θ), THETAS) for θ in THETAS_SCALLOP]
+@printf("vFPSS-S (40 pixels) against FMMAX (401 terms, 48 layers), %d angles: %.1e\n",
+        length(common), jones_error(scallop_rotation.T[common, :, :], jones(ref_scallop)))
+@printf("against the reference of the paper at θ = 0: vFPSS-S %.1e, FMMAX %.1e\n",
+        jones_error(scallop_rotation.T[1:1, :, :], T_scallop),
+        jones_error(jones(ref_scallop)[1:1, :, :], T_scallop))
+@printf("%-26s %10s\n", "", "time (s)")
+@printf("%-26s %10.1f\n", "FMMAX, $(length(THETAS_SCALLOP)) angles",
+        only(ref_scallop["t_solve"]))
+@printf("%-26s %10.1f\n", "vFPSS-S, $(length(THETAS)) angles", scallop_rotation.wall)
 
 # ## FDTDX on the straight pillar
 #

@@ -159,35 +159,6 @@ function rotation_figure(res, ref; label_ref = "FMMAX", label = "vFPSS-S")
     fig
 end
 
-"""
-The two pillars as they rotate, computed by vFPSS-S: |Txx|² and |Tyx|² (input along x),
-and the phases of Txx and Tyx relative to that of Txx at θ = 0 of the same pillar, which
-removes the propagation phase through each pillar. Lines: straight; markers: scalloped.
-"""
-function pillars_rotation_figure(straight_res, scalloped_res)
-    fig = Figure(size = (1400, 520))
-    ax1 = Axis(fig[1, 1]; xlabel = "θ (degrees)", ylabel = "power",
-               title = "transmitted power, input along x")
-    ax2 = Axis(fig[1, 2]; xlabel = "θ (degrees)", ylabel = "phase (turns)",
-               title = "phase relative to Txx at θ = 0")
-    for ((i, j), name, c) in (((1, 1), "xx", COLORS[1]), ((2, 1), "yx", COLORS[2]))
-        for (res, label, scatter) in ((straight_res, "straight", false),
-                                      (scalloped_res, "scalloped", true))
-            deg = rad2deg.(res.thetas)
-            t = res.T[:, i, j]
-            draw! = scatter ? scatter! : lines!
-            style = scatter ? (; markersize = 10) : (; linewidth = 2)
-            draw!(ax1, deg, abs2.(t); color = c, label = "|T$name|², $label", style...)
-            keep = abs2.(t) .> 1e-3
-            φ = unwrap(angle.(t[keep] ./ res.T[1, 1, 1])) ./ 2π
-            draw!(ax2, deg[keep], φ; color = c, label = "arg T$name, $label", style...)
-        end
-    end
-    axislegend(ax1; position = :rc)
-    axislegend(ax2; position = :rc)
-    fig
-end
-
 """Phases unwrapped along a sequence."""
 function unwrap(φ)
     out = copy(φ)
@@ -207,7 +178,7 @@ function convergence_figure(rows, fmmax_errors, uncertainty)
     ax = Axis(fig[1, 1]; xlabel = "pixels per cell (side)", ylabel = "max |T − T_ref|",
               xscale = log10, yscale = log10, xticks = sort(unique(r.Nx for r in rows)),
               title = "straight pillar, θ = 0 and 45°")
-    band!(ax, [15.0, 80.0], [1e-4, 1e-4], [uncertainty, uncertainty]; color = (:gray, 0.2),
+    band!(ax, [15.0, 80.0], [1e-5, 1e-5], [uncertainty, uncertainty]; color = (:gray, 0.2),
           label = "error of the reference itself")
     for (k, (sm, label)) in enumerate(((:kottke, "vFPSS-S, Kottke"),
                                        (:staircase, "vFPSS-S, staircase")))
@@ -220,7 +191,7 @@ function convergence_figure(rows, fmmax_errors, uncertainty)
                 label = "FMMAX, $n terms")
     end
     xlims!(ax, 17, 70)
-    ylims!(ax, 1e-3, 2)
+    ylims!(ax, uncertainty / 5, 2)
     axislegend(ax; position = :lb)
     fig
 end
@@ -235,7 +206,7 @@ function cost_figure(points, uncertainty; title = "scalloped pillar, θ = 0")
               xscale = log10, yscale = log10, title)
     tmin = minimum(q.time for q in points) / 2
     tmax = maximum(q.time for q in points) * 2
-    band!(ax, [tmin, tmax], [1e-4, 1e-4], [uncertainty, uncertainty];
+    band!(ax, [tmin, tmax], [1e-5, 1e-5], [uncertainty, uncertainty];
           color = (:gray, 0.2), label = "error of the reference itself")
     for (k, code) in enumerate(unique(q.code for q in points))
         s = sort(filter(q -> q.code == code, points); by = q -> q.time)
@@ -247,7 +218,7 @@ function cost_figure(points, uncertainty; title = "scalloped pillar, θ = 0")
         end
     end
     xlims!(ax, tmin, tmax)
-    ylims!(ax, 1e-3, max(1e-1, 2maximum(q.error for q in points)))
+    ylims!(ax, uncertainty / 5, max(1e-1, 2maximum(q.error for q in points)))
     axislegend(ax; position = :lb)
     fig
 end
@@ -261,7 +232,7 @@ function fdtdx_figure(points, uncertainty)
     ax = Axis(fig[1, 1]; xlabel = "pixel (nm)", ylabel = "max |T − T_ref|",
               xscale = log10, yscale = log10, title = "straight pillar, θ = 0 and 45°",
               xreversed = true)
-    band!(ax, [8.0, 32.0], [1e-4, 1e-4], [uncertainty, uncertainty];
+    band!(ax, [8.0, 32.0], [1e-5, 1e-5], [uncertainty, uncertainty];
           color = (:gray, 0.2), label = "error of the reference itself")
     for (k, code) in enumerate(unique(q.code for q in points))
         s = sort(filter(q -> q.code == code, points); by = q -> q.pixel)
@@ -269,7 +240,7 @@ function fdtdx_figure(points, uncertainty)
                       color = COLORS[k], markersize = 12, label = code)
     end
     xlims!(ax, 32, 8)
-    ylims!(ax, 1e-3, 2e-1)
+    ylims!(ax, uncertainty / 5, 2e-1)
     axislegend(ax; position = :rt)
     fig
 end
