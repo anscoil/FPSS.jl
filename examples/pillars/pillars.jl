@@ -259,15 +259,8 @@ end
 """Largest modulus of the difference of two sets of Jones matrices."""
 jones_error(T, T_ref) = maximum(abs, T .- T_ref)
 
-"""Error of the Jones matrix at the angle of index k, T[k, :, :], against T_ref[k, :, :]."""
-angle_error(T, T_ref, k) = jones_error(T[k:k, :, :], T_ref[k:k, :, :])
-
-"""
-Time per angle of a run of FPSS: the times of the solves at the angle of index k (both
-polarizations) divided by the number of threads, that is, the time per angle when every
-thread is busy, as with the 19 angles of the rotation.
-"""
-angle_time(res, k) = sum(res.time[k, :]) / Threads.nthreads()
+"""Error of the Jones matrix T[k, :, :] against T_ref[j, :, :] (by default j = k)."""
+angle_error(T, T_ref, k, j = k) = jones_error(T[k:k, :, :], T_ref[j:j, :, :])
 
 """Retardance arg(Txx/Tyy) at the first angle, in units of π."""
 retardance(T::AbstractArray{<:Number, 3}) = angle(T[1, 1, 1] / T[1, 2, 2]) / π

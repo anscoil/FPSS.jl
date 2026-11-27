@@ -23,7 +23,7 @@
 # scalloped one. The notebook does not recompute them by default: the Jones matrices that
 # it needs, at θ = 0 and 45° for both pillars, are stored in `pillars/pillars.toml`, and
 # the errors below are measured against them. A reference missing from the file is
-# computed by FMMAX on the first run, with a warning (about 17 min per angle of the
+# computed by FMMAX on the first run, with a warning (about 6 min per angle of the
 # scalloped pillar), and added to the file, which later runs read.
 #
 # A reference is itself an approximation, and its own error, which we call its
@@ -49,19 +49,21 @@
 # stored. The reference index is 1.5 + 0.01i: the Rayleigh wavelength of the first orders
 # of the cell in the reference, a·Re(n0) = 0.9 µm, then lies 1.7 % below λ.
 #
-# **Times.** The times of vFPSS-S exclude the compilation of the code, done once by a
-# small solve before the first computation. FMMAX runs on the CPU, pinned to as many
-# logical cores as Julia has threads, and FPSS solves one angle and polarization per
-# thread, on the CPU even when the notebook is run with the GPU (`--gpu`), which then
-# serves FDTDX only. The
-# times printed here depend on the machine and on these choices, and only indicate
-# orders of magnitude; the paper compares the codes in controlled conditions. On a CPU
-# with 6 to 12 threads, the notebook takes a few minutes, mostly in FMMAX. FDTDX runs on
-# the GPU only (`--gpu`), unless RUN_FDTDX is set to true below.
+# **Times.** Both codes run on the CPU with the same CORES physical cores (6 below, as in
+# the paper; set it to the physical cores of the machine, not to its hardware threads).
+# FMMAX is pinned to CORES logical CPUs, the first of each physical core on Linux.
+# vFPSS-S solves CORES angles and polarizations at a time, one per Julia thread, with
+# FFTW and BLAS on a single thread each, also when the notebook is run with the GPU
+# (`--gpu`), which then serves FDTDX only. The times of vFPSS-S exclude the compilation of
+# the code, done once by a small solve before the first computation. The times printed
+# here depend on the machine and only indicate orders of magnitude; the paper compares
+# the codes in controlled conditions. FDTDX runs on the GPU only (`--gpu`), unless
+# RUN_FDTDX is set to true below.
 
 const DEVICE = Symbol(get(ENV, "FPSS_DEVICE", "cpu"))   # :gpu: FPSS_DEVICE=gpu, see make_notebooks.jl
 const RUN_FDTDX = DEVICE === :gpu    # FDTDX on the CPU takes much longer
 const COMPUTE_REFERENCES = false     # true: FMMAX recomputes the references of the paper
+const CORES = 6                      # physical cores given to each code
 # FPSS stays on the CPU even with the GPU: the unit cells are small (20 to 60 pixels per
 # side), a GPU would run their solves one at a time, each limited by the launch of its
 # many small kernels, whereas the CPU runs one angle and polarization per thread
@@ -78,11 +80,12 @@ if FPSS_DEVICE === :gpu
     using CUDA
 end
 device = FPSS_DEVICE === :gpu ? CUDA.cu : identity
-ntasks = FPSS_DEVICE === :gpu ? 1 : Threads.nthreads()
+ntasks = FPSS_DEVICE === :gpu ? 1 : min(CORES, Threads.nthreads())
 FFTW.set_num_threads(FPSS_DEVICE === :gpu ? Threads.nthreads() : 1)
+BLAS.set_num_threads(1)
 set_theme!(fontsize = 15, Axis = (; titlefont = :regular))
-println("$(Threads.nthreads()) Julia threads, FPSS on $FPSS_DEVICE, FDTDX ",
-        RUN_FDTDX ? "on the GPU" : "not run")
+println("$(Threads.nthreads()) Julia threads, $CORES cores per code, FPSS on ",
+        "$FPSS_DEVICE, FDTDX ", RUN_FDTDX ? "on the GPU" : "not run")
 
 # ## The two pillars
 #
@@ -111,7 +114,7 @@ ref401 = fmmax_pillar(straight, THETAS, 400);
 #-
 
 num_rot = pillar_numerics(straight; Nx = 40)
-rotation = cached("pillars_rotation", (num_rot, THETAS)) do
+rotation = cached("pillars_rotation", (num_rot, THETAS, CORES, :blas1)) do
     warm_up(straight; device)
     solve_angles(straight, num_rot, deg2rad.(THETAS); device, ntasks)
 end
@@ -142,10 +145,13 @@ plate(T, θs) = maximum(jones_error(T[k, :, :], rotate_jones(T[1, :, :], deg2rad
         plate(rotation.T, THETAS), plate(jones(ref401), THETAS))
 run_table([("vFPSS-S, 19 angles", num_rot, rotation)])
 
-# The two codes on the 19 angles, with the accuracy of each against the reference of the
-# paper at 0 and 45°. In the paper, with 6 cores for each code, FMMAX takes 33 s with 401
-# terms (error 9.3×10⁻³) and vFPSS-S 27 s with 40 pixels (2.2×10⁻²): on this pillar,
-# invariant along z, FMMAX reaches a given accuracy 1.5 to 2 times faster.
+# The two codes on the 19 angles of the figure, with the accuracy of each against the
+# reference of the paper at 0 and 45°. The time is that of the whole rotation on CORES
+# cores: FMMAX solves the 19 angles one after the other, each with all the cores, and
+# vFPSS-S solves the 38 problems (19 angles, 2 input polarizations) CORES at a time, one
+# per core. In the paper, with 6 cores for each code, FMMAX takes 33 s with 401 terms
+# (error 9.3×10⁻³) and vFPSS-S 27 s with 40 pixels (2.2×10⁻²): on this pillar, invariant
+# along z, FMMAX reaches a given accuracy 1.5 to 2 times faster.
 
 @printf("%-22s %16s %10s\n", "19 angles", "error (0, 45°)", "time (s)")
 @printf("%-22s %16.1e %10.1f\n", "FMMAX, 401 terms",
@@ -155,34 +161,39 @@ run_table([("vFPSS-S, 19 angles", num_rot, rotation)])
 
 # ## Convergence with the pixel
 #
-# At θ = 0 and 45°, vFPSS-S is computed with Kottke's smoothing on 20, 30, 40, 60 and 80
-# pixels per side (30, 20, 15, 10 and 7.5 nm), and with the staircase, which gives each
-# pixel the material at its center, on 20 to 60 pixels. The tolerance is 10⁻⁴, the
-# setting of use, in single precision; the error of the solver is then well below that of
-# the discretization. FMMAX is computed with 401 and 793 terms, one angle at a time. The
-# errors are taken against the reference of the paper, whose own error, about 10⁻³, is
-# the gray band; the two angles are shown separately for Kottke's smoothing.
+# vFPSS-S is computed with Kottke's smoothing on 20, 30, 40, 60 and 80 pixels per side
+# (30, 20, 15, 10 and 7.5 nm), and with the staircase, which gives each pixel the
+# material at its center, on 20 to 60 pixels. The tolerance is 10⁻⁴, the setting of use,
+# in single precision; the error of the solver is then well below that of the
+# discretization. FMMAX is computed with 401 and 793 terms. Both codes solve the angles 0,
+# 22.5 and 45°: the errors are taken at 0 and 45°, against the reference of the paper,
+# whose own error, about 10⁻³, is the gray band, and the third angle gives vFPSS-S six
+# problems (three angles, two polarizations), one per core, for the times below. The two
+# angles are shown separately for Kottke's smoothing.
 
-const ANGLES = [0.0, 45.0]
+const ANGLES = [0.0, 45.0]                  # angles of the references
+const TIMING_ANGLES = [0.0, 22.5, 45.0]     # 3 angles × 2 polarizations: 6 solves
+const REF = [1, 3]                          # ANGLES in TIMING_ANGLES
 const RTOL_CONVERGENCE = 1e-4
 const GRIDS = vcat([(Nx, :kottke) for Nx in (20, 30, 40, 60, 80)],
                    [(Nx, :staircase) for Nx in (20, 30, 40, 60)])
-fmmax_runs = Dict((n, θ) => fmmax_pillar(straight, [θ], n) for n in (400, 800)
-                  for θ in ANGLES);
+fmmax_runs = Dict(n => fmmax_pillar(straight, TIMING_ANGLES, n) for n in (400, 800));
 
 #-
 
-convergence = cached("pillars_convergence", (GRIDS, ANGLES, RTOL_CONVERGENCE, :warm)) do
+convergence = cached("pillars_convergence",
+                     (GRIDS, TIMING_ANGLES, RTOL_CONVERGENCE, CORES, :blas1)) do
     warm_up(straight; device)
     map(GRIDS) do (Nx, smoothing)
         num = pillar_numerics(straight; Nx, smoothing, rtol = RTOL_CONVERGENCE)
         (; Nx, smoothing, num,
-         res = solve_angles(straight, num, deg2rad.(ANGLES); device, ntasks))
+         res = solve_angles(straight, num, deg2rad.(TIMING_ANGLES); device, ntasks))
     end
 end
-rows = [(; c.Nx, c.smoothing, error0 = angle_error(c.res.T, T_paper, 1),
-         error45 = angle_error(c.res.T, T_paper, 2)) for c in convergence]
-fmmax_error(n, k) = angle_error(jones(fmmax_runs[(n, ANGLES[k])]), T_paper[k:k, :, :], 1)
+ref_error(T, j) = angle_error(T, T_paper, REF[j], j)       # j = 1: θ = 0, j = 2: 45°
+rows = [(; c.Nx, c.smoothing, error0 = ref_error(c.res.T, 1),
+         error45 = ref_error(c.res.T, 2)) for c in convergence]
+fmmax_error(n, j) = ref_error(jones(fmmax_runs[n]), j)
 fmmax_errors = Dict(n => max(fmmax_error(n, 1), fmmax_error(n, 2)) for n in (400, 800))
 convergence_figure(rows, fmmax_errors, unc_straight)
 
@@ -213,22 +224,21 @@ convergence_figure(rows, fmmax_errors, unc_straight)
 
 run_table([("vFPSS-S, $(c.Nx) px, $(c.smoothing)", c.num, c.res) for c in convergence])
 
-# The same runs as error against time, angle by angle, for FMMAX and vFPSS-S with Kottke's
-# smoothing, both on the CPU. FMMAX solves one angle with all the threads. vFPSS-S solves
-# one angle and polarization per thread, and its time per angle is the time of its two
-# solves divided by the number of threads, that is, its cost when every thread is busy,
-# as with the 19 angles of the rotation; this time does not depend on how the few solves
-# of these runs were distributed over the threads.
+# The same runs as error against time, for FMMAX and vFPSS-S with Kottke's smoothing. The
+# time per angle is a third of the time of each run on CORES cores: FMMAX solves the three
+# angles one after the other, each with all the cores, and vFPSS-S its six problems at
+# once, one per core. It is measured, not extrapolated, and the two codes use the same
+# cores. The two points of a run, at 0 and 45°, share this time.
 
-cost_figure(vcat([(; code = "FMMAX", angle = θ,
-                   label = "$(Int(only(fmmax_runs[(n, θ)]["num_terms"]))) terms",
-                   time = only(fmmax_runs[(n, θ)]["t_solve"]),
-                   error = fmmax_error(n, k))
-                  for n in (400, 800) for (k, θ) in enumerate(ANGLES)],
-                 [(; code = "vFPSS-S", label = "$(c.Nx) px", angle = θ,
-                   time = angle_time(c.res, k), error = angle_error(c.res.T, T_paper, k))
-                  for c in filter(c -> c.smoothing === :kottke, convergence)
-                  for (k, θ) in enumerate(ANGLES)]),
+per_angle(t) = t / length(TIMING_ANGLES)
+cost_figure(vcat([(; code = "FMMAX", angle = ANGLES[j],
+                   label = "$(Int(only(fmmax_runs[n]["num_terms"]))) terms",
+                   time = per_angle(only(fmmax_runs[n]["t_solve"])),
+                   error = fmmax_error(n, j))
+                  for n in (400, 800) for j in 1:2],
+                 [(; code = "vFPSS-S", label = "$(c.Nx) px", angle = ANGLES[j],
+                   time = per_angle(c.res.wall), error = ref_error(c.res.T, j))
+                  for c in filter(c -> c.smoothing === :kottke, convergence) for j in 1:2]),
             unc_straight; title = "straight pillar")
 
 # ## The scalloped pillar
@@ -238,7 +248,8 @@ cost_figure(vcat([(; code = "FMMAX", angle = θ,
 # next: FMMAX solves the eigenvalue problem of the distinct layers of one scallop only,
 # builds its scattering matrix and chains the six scallops by Redheffer star products,
 # which is its best case. vFPSS-S follows the continuous profile, with one cross-section
-# per slice, at no extra cost. Both codes are run at θ = 0 and 45°, FMMAX with 401 terms
+# per slice, at no extra cost. Both codes are run at θ = 0, 22.5 and 45°, the errors being
+# taken at 0 and 45°, FMMAX with 401 terms
 # and 24, 48 and 96 layers, and vFPSS-S with 30, 40 and 60 pixels per side, with the
 # settings of use (single precision, tolerance 10⁻⁴). The reference of the paper is
 # uncertain to about 5×10⁻³.
@@ -249,29 +260,31 @@ cost_figure(vcat([(; code = "FMMAX", angle = θ,
 # that their position in the pixels changes from one slice to the next. The two angles
 # check whether this averages out the effect seen on the straight pillar. The reference
 # at 45° is computed by the method of the paper used at θ = 0. As for the straight
-# pillar, FMMAX solves one angle at a time, and the time of vFPSS-S is its time per angle
-# when every thread is busy.
+# pillar, the time per angle is a third of the time of each run on CORES cores.
 
 const LAYERS = [24, 48, 96]
-fmmax_scallop = Dict((L, θ) => fmmax_pillar(scalloped, [θ], 400; layers = L, batch = 1)
-                     for L in LAYERS for θ in ANGLES);
+fmmax_scallop = Dict(L => fmmax_pillar(scalloped, TIMING_ANGLES, 400; layers = L,
+                                       batch = 1) for L in LAYERS);
 
 #-
 
-scallop_runs = cached("pillars_scalloped", (30, 40, 60, ANGLES)) do
+scallop_runs = cached("pillars_scalloped", (30, 40, 60, TIMING_ANGLES, CORES, :blas1)) do
     warm_up(scalloped; device)
-    [Nx => (num = pillar_numerics(scalloped; Nx),
-            res = solve_angles(scalloped, pillar_numerics(scalloped; Nx), deg2rad.(ANGLES);
-                               device, ntasks)) for Nx in (30, 40, 60)]
+    map([30, 40, 60]) do Nx
+        num = pillar_numerics(scalloped; Nx)
+        Nx => (; num, res = solve_angles(scalloped, num, deg2rad.(TIMING_ANGLES); device,
+                                         ntasks))
+    end
 end
 T_scallop, unc_scallop = scalloped_reference(scalloped; compute = COMPUTE_REFERENCES)
-points = vcat([(; code = "FMMAX, 401 terms", label = "L = $L", angle = θ,
-                time = only(fmmax_scallop[(L, θ)]["t_solve"]),
-                error = angle_error(jones(fmmax_scallop[(L, θ)]), T_scallop[k:k, :, :], 1))
-               for L in LAYERS for (k, θ) in enumerate(ANGLES)],
-              [(; code = "vFPSS-S", label = "$Nx px", angle = θ,
-                time = angle_time(s.res, k), error = angle_error(s.res.T, T_scallop, k))
-               for (Nx, s) in scallop_runs for (k, θ) in enumerate(ANGLES)])
+scallop_error(T, j) = angle_error(T, T_scallop, REF[j], j)
+points = vcat([(; code = "FMMAX, 401 terms", label = "L = $L", angle = ANGLES[j],
+                time = per_angle(only(fmmax_scallop[L]["t_solve"])),
+                error = scallop_error(jones(fmmax_scallop[L]), j))
+               for L in LAYERS for j in 1:2],
+              [(; code = "vFPSS-S", label = "$Nx px", angle = ANGLES[j],
+                time = per_angle(s.res.wall), error = scallop_error(s.res.T, j))
+               for (Nx, s) in scallop_runs for j in 1:2])
 cost_figure(points, unc_scallop; title = "scalloped pillar")
 
 # In the runs of the paper, at θ = 0, FMMAX with 401 terms gives errors of 4.9×10⁻²,
@@ -292,7 +305,7 @@ for (code, label) in unique((q.code, q.label) for q in points)
 end
 
 jones_table(vcat(["reference of the paper" => T_scallop[1, :, :]],
-                 ["FMMAX, 401 terms, L = $L" => jones(fmmax_scallop[(L, 0.0)])[1, :, :]
+                 ["FMMAX, 401 terms, L = $L" => jones(fmmax_scallop[L])[1, :, :]
                   for L in LAYERS],
                  ["vFPSS-S, $Nx pixels" => s.res.T[1, :, :] for (Nx, s) in scallop_runs]))
 
@@ -320,7 +333,8 @@ ref_scallop = stored_fmmax_pillar(scalloped, THETAS, 400; layers = LAYERS_ROTATI
 #-
 
 num_scallop_rot = pillar_numerics(scalloped; Nx = 60)
-scallop_rotation = cached("pillars_scalloped_rotation", (num_scallop_rot, THETAS)) do
+scallop_rotation = cached("pillars_scalloped_rotation",
+                          (num_scallop_rot, THETAS, CORES, :blas1)) do
     warm_up(scalloped; device)
     solve_angles(scalloped, num_scallop_rot, deg2rad.(THETAS); device, ntasks)
 end
@@ -376,10 +390,10 @@ if RUN_FDTDX
     fdtdx_points = vcat([(; code = fdtdx_name(eps), pixel = pixel(Nx), angle = θ,
                           error = angle_error(jones(f), T_paper, k))
                          for ((Nx, eps), f) in fdtdx_runs for (k, θ) in enumerate(ANGLES)],
-                        [(; code = "vFPSS-S", pixel = pixel(c.Nx), angle = θ,
-                          error = angle_error(c.res.T, T_paper, k))
+                        [(; code = "vFPSS-S", pixel = pixel(c.Nx), angle = ANGLES[j],
+                          error = ref_error(c.res.T, j))
                          for c in filter(c -> c.smoothing === :kottke, convergence)
-                         for (k, θ) in enumerate(ANGLES)])
+                         for j in 1:2])
     fdtdx_figure(fdtdx_points, unc_straight)
 end
 

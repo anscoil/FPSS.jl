@@ -14,10 +14,11 @@ structure(p) = (; p.a, p.Dx, p.Dy, p.h, p.n_post, p.n_sub, p.n_air, p.lam)
 
 """
 FMMAX on the pillar p (references/pillar_fmmax.py): angles in degrees, Fourier terms,
-layers of the staircase (1 for the straight pillar). The process is pinned to `cores`
-logical CPUs (Linux), by default as many as the Julia threads.
+layers of the staircase (1 for the straight pillar). The process is pinned to the first
+`cores` logical CPUs (Linux), by default the CORES of the notebook: one per physical core
+when the hardware threads of a core are numbered apart, as usual on Linux.
 """
-function fmmax_pillar(p, thetas_deg, num_terms; layers = 1, cores = Threads.nthreads(),
+function fmmax_pillar(p, thetas_deg, num_terms; layers = 1, cores = CORES,
                       batch = 2)
     run_reference("pillar_fmmax.py",
                   (; structure = structure(p), scallop = p.scallop, thetas_deg, num_terms,
@@ -78,13 +79,13 @@ function stored_run(run, file, params; name, minutes, machine, compute::Bool = f
     ref
 end
 
-cpu_machine() = "$(Threads.nthreads()) logical cores, $(strip(Sys.cpu_info()[1].model))"
+cpu_machine() = "$CORES cores, $(strip(Sys.cpu_info()[1].model))"
 
 """FMMAX on the pillar p as `fmmax_pillar`, stored in `file` (see `stored_run`)."""
 function stored_fmmax_pillar(p, thetas_deg, num_terms; layers, file, compute::Bool = false)
     params = Dict("pillar" => string(p.name), "thetas_deg" => collect(Float64, thetas_deg),
                   "num_terms" => num_terms, "layers" => layers,
-                  "n_grid" => PILLARS["fmmax"]["n_grid"])
+                  "n_grid" => PILLARS["fmmax"]["n_grid"], "cores" => CORES)
     stored_run(file, params; name = "FMMAX", compute, machine = cpu_machine(),
                minutes = round(Int, 40 * length(thetas_deg) / 60)) do
         fmmax_pillar(p, thetas_deg, num_terms; layers, batch = 1)
@@ -122,7 +123,7 @@ end
 """
 FMMAX reference of the scalloped pillar at the angles `thetas` (degrees), T[k, out, in]:
 793 terms and 96 layers, corrected to L → ∞ by the Richardson extrapolation (second
-order) of the 401-term results with 96 and 192 layers, as in the paper (about 17 min per
+order) of the 401-term results with 96 and 192 layers, as in the paper (about 6 min per
 angle on 6 cores).
 """
 function scalloped_fmmax_reference(p, thetas)
@@ -147,7 +148,7 @@ function scalloped_reference(p; compute::Bool = false)
     if !isempty(absent)
         @warn "pillars.toml has no reference of the scalloped pillar at θ = " *
               join(round.(Int, absent), " and ") * "°: FMMAX computes it, about " *
-              "$(17 * length(absent)) min on 6 cores, and stores it in pillars.toml."
+              "$(6 * length(absent)) min on 6 cores, and stores it in pillars.toml."
         T_absent = scalloped_fmmax_reference(p, absent)
         for (k, θ) in enumerate(absent)
             store_reference!("scalloped_$(round(Int, θ))", T_absent[k, :, :];
@@ -310,7 +311,7 @@ function cost_figure(points, uncertainty; title)
     fig = Figure(size = (900, 560))
     tmax = maximum(q.time for q in points) * 1.15
     ax = Axis(fig[1, 1]; ylabel = "max |T − T_ref|", yscale = log10, title,
-              xlabel = "time per angle (s), CPU, $(Threads.nthreads()) threads")
+              xlabel = "time per angle (s), CPU, $CORES cores for each code")
     band!(ax, [0.0, tmax], [1e-5, 1e-5], [uncertainty, uncertainty];
           color = (:gray, 0.2), label = "error of the reference itself")
     codes, angles = unique(q.code for q in points), unique(q.angle for q in points)
@@ -377,7 +378,7 @@ end
 
 """Times, iterations and energy balance of runs of FPSS."""
 function run_table(runs)
-    println("time: wall time of all the solves of the run, $(Threads.nthreads()) threads")
+    println("time: wall time of all the solves of the run, $CORES solves at a time")
     @printf("%-26s %7s %6s %12s %11s %10s\n", "", "pixels", "slices", "iterations",
             "max|R+T-1|", "time (s)")
     for (label, num, res) in runs
