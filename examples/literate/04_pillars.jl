@@ -224,32 +224,40 @@ cost_figure(vcat([(; code = "FMMAX", label = "$(Int(only(f["num_terms"]))) terms
 # next: FMMAX solves the eigenvalue problem of the distinct layers of one scallop only,
 # builds its scattering matrix and chains the six scallops by Redheffer star products,
 # which is its best case. vFPSS-S follows the continuous profile, with one cross-section
-# per slice, at no extra cost. Both codes are run at θ = 0, FMMAX with 401 terms and 24, 48
-# and 96 layers, and vFPSS-S with 30, 40 and 60 pixels per side, with the settings of use
-# (single precision, tolerance 10⁻⁴). The reference of the paper is uncertain to about
-# 5×10⁻³.
+# per slice, at no extra cost. Both codes are run at θ = 0 and 45°, FMMAX with 401 terms
+# and 24, 48 and 96 layers, and vFPSS-S with 30, 40 and 60 pixels per side, with the
+# settings of use (single precision, tolerance 10⁻⁴). The reference of the paper is
+# uncertain to about 5×10⁻³.
+#
+# θ = 45° is new here: the straight pillar showed that its θ = 0 case alone can stall with
+# the pixel, for reasons tied to the alignment of the ellipse with the grid rather than to
+# the profile, and this scalloped profile is just as elliptical (160 × 340 nm against
+# 150 × 300 nm). The table below checks whether the same stall appears here; the cost
+# figure below it still compares the codes at θ = 0 only, as before.
 
 const LAYERS = [24, 48, 96]
-fmmax_scallop = [L => fmmax_pillar(scalloped, [0.0], 400; layers = L, batch = 1)
+fmmax_scallop = [L => fmmax_pillar(scalloped, ANGLES, 400; layers = L, batch = 1)
                  for L in LAYERS];
 
 #-
 
-scallop_runs = cached("pillars_scalloped", (30, 40, 60)) do
+scallop_runs = cached("pillars_scalloped", (30, 40, 60, ANGLES)) do
     warm_up(scalloped; device)
     [Nx => (num = pillar_numerics(scalloped; Nx),
-            res = solve_angles(scalloped, pillar_numerics(scalloped; Nx), [0.0]; device,
-                               ntasks)) for Nx in (30, 40, 60)]
+            res = solve_angles(scalloped, pillar_numerics(scalloped; Nx), deg2rad.(ANGLES);
+                               device, ntasks)) for Nx in (30, 40, 60)]
 end
 T_scallop, unc_scallop = scalloped_reference(scalloped; compute = COMPUTE_REFERENCES)
 points = vcat([(; code = "FMMAX, 401 terms", label = "L = $L", time = only(f["t_solve"]),
-                error = jones_error(jones(f), T_scallop)) for (L, f) in fmmax_scallop],
+                error = jones_error(jones(f)[1:1, :, :], T_scallop[1:1, :, :]))
+               for (L, f) in fmmax_scallop],
               [(; code = "vFPSS-S", label = "$Nx px", time = s.res.wall,
-                error = jones_error(s.res.T, T_scallop)) for (Nx, s) in scallop_runs])
+                error = jones_error(s.res.T[1:1, :, :], T_scallop[1:1, :, :]))
+               for (Nx, s) in scallop_runs])
 cost_figure(points, unc_scallop; title = "scalloped pillar, θ = 0, both on the CPU")
 
 # In the runs of the paper, FMMAX with 401 terms gives errors of 4.9×10⁻², 1.6×10⁻² and
-# 8.0×10⁻³ with 24, 48 and 96 layers: its result changes by 3.2×10⁻², 1.0×10⁻² and
+# 8.0×10⁻³ with 24, 48 and 96 layers at θ = 0: its result changes by 3.2×10⁻², 1.0×10⁻² and
 # 3.4×10⁻³ each time the number of layers doubles, an order of only 1.6 in 1/L, set by the
 # cusps of the profile. vFPSS-S gives 4.1×10⁻², 2.0×10⁻² and 3.0×10⁻³ with 30, 40 and 60
 # pixels. Its cost does not depend on the profile, whereas that of FMMAX grows with the
@@ -257,6 +265,18 @@ cost_figure(points, unc_scallop; title = "scalloped pillar, θ = 0, both on the 
 # would also have to solve every layer, five times slower for 96 layers in the paper.
 # On the straight pillar, the comparison goes the other way, FMMAX being 1.5 to 2 times
 # faster at equal accuracy in the paper.
+
+@printf("%-26s %12s %12s\n", "", "error (θ=0)", "error (θ=45°)")
+for (L, f) in fmmax_scallop
+    @printf("%-26s %12.1e %12.1e\n", "FMMAX, L = $L",
+            jones_error(jones(f)[1:1, :, :], T_scallop[1:1, :, :]),
+            jones_error(jones(f)[2:2, :, :], T_scallop[2:2, :, :]))
+end
+for (Nx, s) in scallop_runs
+    @printf("%-26s %12.1e %12.1e\n", "vFPSS-S, $Nx px",
+            jones_error(s.res.T[1:1, :, :], T_scallop[1:1, :, :]),
+            jones_error(s.res.T[2:2, :, :], T_scallop[2:2, :, :]))
+end
 
 jones_table(vcat(["reference of the paper" => T_scallop[1, :, :]],
                  ["FMMAX, 401 terms, L = $L" => jones(f)[1, :, :]
@@ -301,8 +321,8 @@ rotation_figure(scallop_rotation, ref_scallop;
 @printf("vFPSS-S (60 pixels) against FMMAX (401 terms, 96 layers), %d angles: %.1e\n",
         length(THETAS), jones_error(scallop_rotation.T, jones(ref_scallop)))
 @printf("against the reference of the paper at θ = 0: vFPSS-S %.1e, FMMAX %.1e\n",
-        jones_error(scallop_rotation.T[1:1, :, :], T_scallop),
-        jones_error(jones(ref_scallop)[1:1, :, :], T_scallop))
+        jones_error(scallop_rotation.T[1:1, :, :], T_scallop[1:1, :, :]),
+        jones_error(jones(ref_scallop)[1:1, :, :], T_scallop[1:1, :, :]))
 @printf("%-26s %10s\n", "", "time (s)")
 @printf("%-26s %10.1f\n", "FMMAX, $(length(THETAS)) angles", only(ref_scallop["t_solve"]))
 @printf("%-26s %10.1f\n", "vFPSS-S, $(length(THETAS)) angles", scallop_rotation.wall)

@@ -122,15 +122,15 @@ end
 """
     scalloped_reference(p; compute = false)
 
-Reference of the scalloped pillar at θ = 0, T[1, out, in], and its uncertainty: the
-values of the paper stored in pillars.toml, or, with compute = true, FMMAX with 793 terms
-and 96 layers corrected to L → ∞ by the Richardson extrapolation (second order) of the
-401-term results with 96 and 192 layers, as in the paper (about ten minutes on 6 cores).
+Reference of the scalloped pillar at θ = 0 and 45°, T[k, out, in], and its uncertainty:
+the values of pillars.toml, or, with compute = true, FMMAX with 793 terms and 96 layers
+corrected to L → ∞ by the Richardson extrapolation (second order) of the 401-term results
+with 96 and 192 layers, as in the paper (about twenty minutes on 6 cores for both angles).
 """
 function scalloped_reference(p; compute::Bool = false)
-    T, uncertainty = paper_reference("scalloped_0")
+    T, uncertainty = paper_reference("scalloped_0", "scalloped_45")
     compute || return T, uncertainty
-    run(n, L) = jones(fmmax_pillar(p, [0.0], n; layers = L, batch = 1))
+    run(n, L) = jones(fmmax_pillar(p, [0.0, 45.0], n; layers = L, batch = 1))
     T96, T192 = run(400, 96), run(400, 192)
     T_new = run(800, 96) .+ (4 .* T192 .- T96) ./ 3 .- T96
     @printf("FMMAX, 793 terms, 96 layers, extrapolated: max |ΔT| = %.1e\n",
