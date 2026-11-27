@@ -48,9 +48,11 @@
 # stored. The reference index is 1.5 + 0.01i: the Rayleigh wavelength of the first orders
 # of the cell in the reference, a·Re(n0) = 0.9 µm, then lies 1.7 % below λ.
 #
-# **Times.** FMMAX runs on the CPU, pinned to as many logical cores as Julia has threads,
-# and FPSS solves one angle and polarization per thread, on the CPU even when the notebook
-# is run with the GPU (`--gpu`), which then serves FDTDX only. The
+# **Times.** The times of vFPSS-S exclude the compilation of the code, done once by a
+# small solve before the first computation. FMMAX runs on the CPU, pinned to as many
+# logical cores as Julia has threads, and FPSS solves one angle and polarization per
+# thread, on the CPU even when the notebook is run with the GPU (`--gpu`), which then
+# serves FDTDX only. The
 # times printed here depend on the machine and on these choices, and only indicate
 # orders of magnitude; the paper compares the codes in controlled conditions. On a CPU
 # with 6 to 12 threads, the notebook takes a few minutes, mostly in FMMAX. FDTDX runs on
@@ -109,6 +111,7 @@ ref401 = fmmax_pillar(straight, THETAS, 400);
 
 num_rot = pillar_numerics(straight; Nx = 40)
 rotation = cached("pillars_rotation", (num_rot, THETAS)) do
+    warm_up(straight; device)
     solve_angles(straight, num_rot, deg2rad.(THETAS); device, ntasks)
 end
 rotation_figure(rotation, ref401)
@@ -153,7 +156,8 @@ fmmax_runs = Dict(n => fmmax_pillar(straight, ANGLES, n) for n in (400, 800));
 
 #-
 
-convergence = cached("pillars_convergence", (GRIDS, ANGLES)) do
+convergence = cached("pillars_convergence", (GRIDS, ANGLES, :warm)) do
+    warm_up(straight; device)
     map(GRIDS) do (Nx, smoothing)
         num = pillar_numerics(straight; Nx, smoothing, rtol = 1e-5)
         (; Nx, smoothing, num,
@@ -188,8 +192,7 @@ run_table([("vFPSS-S, $(c.Nx) px, $(c.smoothing)", c.num, c.res) for c in conver
 # per slice, at no extra cost. Both codes are run at θ = 0, FMMAX with 401 terms and 24, 48
 # and 96 layers, and vFPSS-S with 30, 40 and 60 pixels per side, with the settings of use
 # (single precision, tolerance 10⁻⁴). The reference of the paper is uncertain to about
-# 5×10⁻³. A small solve runs first, so that the compilation stays out of the times of
-# vFPSS-S.
+# 5×10⁻³.
 
 const LAYERS = [24, 48, 96]
 fmmax_scallop = [L => fmmax_pillar(scalloped, [0.0], 400; layers = L, batch = 1)
@@ -198,8 +201,7 @@ fmmax_scallop = [L => fmmax_pillar(scalloped, [0.0], 400; layers = L, batch = 1)
 #-
 
 scallop_runs = cached("pillars_scalloped", (30, 40, 60)) do
-    solve_angles(scalloped, pillar_numerics(scalloped; Nx = 12, nz = 16), [0.0]; device,
-                 ntasks)
+    warm_up(scalloped; device)
     [Nx => (num = pillar_numerics(scalloped; Nx),
             res = solve_angles(scalloped, pillar_numerics(scalloped; Nx), [0.0]; device,
                                ntasks)) for Nx in (30, 40, 60)]
@@ -239,6 +241,7 @@ jones_table(vcat(["reference of the paper" => T_scallop[1, :, :]],
 
 num_scallop_rot = pillar_numerics(scalloped; Nx = 40)
 scallop_rotation = cached("pillars_scalloped_rotation", (num_scallop_rot, THETAS)) do
+    warm_up(scalloped; device)
     solve_angles(scalloped, num_scallop_rot, deg2rad.(THETAS); device, ntasks)
 end
 pillars_rotation_figure(rotation, scallop_rotation)

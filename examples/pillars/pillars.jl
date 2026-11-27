@@ -209,6 +209,19 @@ function solve_angles(p, num, thetas; device = identity, ntasks = Threads.nthrea
      niter = field(:niter), solved = field(:solved), time = field(:time), wall)
 end
 
+const WARM = Ref(false)
+
+"""
+Compile the solves once per session, with a small problem (12 pixels, 16 slices), so
+that the compilation stays out of the times of the first computation; free afterwards.
+"""
+function warm_up(p; device = identity)
+    WARM[] && return
+    solve_angles(p, pillar_numerics(p; Nx = 12, nz = 16), [0.0]; device, ntasks = 1)
+    WARM[] = true
+    nothing
+end
+
 # ## Comparison
 
 """Jones matrix of the element rotated by θ: Rot(θ)·T0·Rot(−θ)."""

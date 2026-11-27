@@ -290,6 +290,7 @@ end
 
 """Times, iterations and energy balance of runs of FPSS."""
 function run_table(runs)
+    println("time: wall time of all the solves of the run, $(Threads.nthreads()) threads")
     @printf("%-26s %7s %6s %12s %11s %10s\n", "", "pixels", "slices", "iterations",
             "max|R+T-1|", "time (s)")
     for (label, num, res) in runs
