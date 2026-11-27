@@ -127,7 +127,7 @@ compute(id; force::Bool = false) = (COMPUTED[id] = compute_case(id; force))
 
 function compute_case(id; force::Bool = false)
     c = case_settings(id)
-    key = JSON.json((; id, spec = CASES[id], format = 5))
+    key = JSON.json((; id, spec = CASES[id], format = 5, c.num.graph))
     path = joinpath(DATA, "tomography_$id.jls")
     if !force && isfile(path) && isfile(path * ".json") && read(path * ".json", String) == key
         stored = try
