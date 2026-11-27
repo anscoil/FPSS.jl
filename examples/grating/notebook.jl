@@ -191,21 +191,23 @@ function stiffness_figure(res; itmax)
     ax = Axis(fig[1, 1]; xlabel = "κmax·Δz·max|ε − εg|/√(ε·εg)",
               ylabel = "GMRES iterations", xscale = log10, yscale = log10,
               yticks = [5, 10, 20, 50, 100, 300])
+    # Results are in a Vector{Any}: the points as Float64, and empty sets not drawn
+    points(s, y = r -> r.niter) = (Float64[stiffness(r.g) for r in s],
+                                   Float64[y(r) for r in s])
     te = filter(r -> r.pol === :TE, res)
-    scatter!(ax, [stiffness(r.g) for r in te], [r.niter for r in te]; color = :gray60,
-             marker = :rect, markersize = 9, label = "TE, every grid")
+    scatter!(ax, points(te)...; color = :gray60, marker = :rect, markersize = 9,
+             label = "TE, every grid")
     for (k, Nx) in enumerate(sort(unique(r.g.Nx for r in res)))
         tm = sort(filter(r -> r.pol === :TM && r.g.Nx == Nx, res); by = r -> stiffness(r.g))
         ok = filter(r -> r.niter < itmax && abs(r.R + r.T - 1) < 1e-3, tm)
-        scatterlines!(ax, [stiffness(r.g) for r in ok], [r.niter for r in ok];
-                      color = COLORS[k], markersize = 10, label = "TM, $Nx pixels")
+        isempty(ok) || scatterlines!(ax, points(ok)...; color = COLORS[k], markersize = 10,
+                                     label = "TM, $Nx pixels")
         failed = filter(r -> r.niter >= itmax, tm)
-        scatter!(ax, [stiffness(r.g) for r in failed], fill(itmax, length(failed));
-                 color = COLORS[k], marker = :xcross, markersize = 16)
+        isempty(failed) || scatter!(ax, points(failed, r -> itmax)...; color = COLORS[k],
+                                    marker = :xcross, markersize = 16)
         wrong = filter(r -> r.niter < itmax && abs(r.R + r.T - 1) >= 1e-3, tm)
-        scatter!(ax, [stiffness(r.g) for r in wrong], [r.niter for r in wrong];
-                 color = :transparent, strokecolor = :red, strokewidth = 2,
-                 markersize = 18)
+        isempty(wrong) || scatter!(ax, points(wrong)...; color = :transparent,
+                                   strokecolor = :red, strokewidth = 2, markersize = 18)
     end
     vlines!(ax, [1]; color = :gray, linestyle = :dot)
     Legend(fig[1, 2], ax)
