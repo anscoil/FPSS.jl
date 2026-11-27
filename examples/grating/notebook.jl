@@ -88,13 +88,13 @@ function spectrum_figure(ref, res)
             lams, R = Float64[r.λ for r in s], Float64[r.R for r in s]
             err = max.(abs.(R .- reference_at(ref, pol, lams)), 1e-7)
             if model === :scalar
-                style = (; color = :transparent, strokecolor = COLORS[3], strokewidth = 1.5)
+                style = (; color = :transparent, strokecolor = COLORS[2], strokewidth = 1.5)
                 scatter!(ax, lams, R; style..., markersize = 15, label = "sFPSS-S")
                 scatter!(ax2, lams, err; style..., markersize = 12)
             else
-                scatter!(ax, lams, R; color = POL_COLOR[pol], markersize = 7,
+                scatter!(ax, lams, R; color = COLORS[1], markersize = 7,
                          label = "vFPSS-S")
-                scatter!(ax2, lams, err; color = POL_COLOR[pol], markersize = 5)
+                scatter!(ax2, lams, err; color = COLORS[1], markersize = 5)
             end
         end
         axislegend(ax; position = :lt)
