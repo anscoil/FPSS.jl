@@ -141,6 +141,17 @@ plate(T, θs) = maximum(jones_error(T[k, :, :], rotate_jones(T[1, :, :], deg2rad
         plate(rotation.T, THETAS), plate(jones(ref401), THETAS))
 run_table([("vFPSS-S, 19 angles", num_rot, rotation)])
 
+# The two codes on the 19 angles, with the accuracy of each against the reference of the
+# paper at 0 and 45°. In the paper, with 6 cores for each code, FMMAX takes 33 s with 401
+# terms (error 9.3×10⁻³) and vFPSS-S 27 s with 40 pixels (2.2×10⁻²): on this pillar,
+# invariant along z, FMMAX reaches a given accuracy 1.5 to 2 times faster.
+
+@printf("%-22s %16s %10s\n", "19 angles", "error (0, 45°)", "time (s)")
+@printf("%-22s %16.1e %10.1f\n", "FMMAX, 401 terms",
+        jones_error(jones(ref401)[k045, :, :], T_paper), only(ref401["t_solve"]))
+@printf("%-22s %16.1e %10.1f\n", "vFPSS-S, 40 pixels",
+        jones_error(rotation.T[k045, :, :], T_paper), rotation.wall)
+
 # ## Convergence with the pixel
 #
 # At θ = 0 and 45°, vFPSS-S is computed with 20, 30, 40 and 60 pixels per side (30, 20,
@@ -181,6 +192,18 @@ convergence_figure(rows, fmmax_errors, unc_straight)
 # of the cut pixels is indispensable at this contrast.
 
 run_table([("vFPSS-S, $(c.Nx) px, $(c.smoothing)", c.num, c.res) for c in convergence])
+
+# The same runs as error against time, for FMMAX and vFPSS-S with Kottke's smoothing. Two
+# angles give only four solves to vFPSS-S, which then uses at most four threads, whereas
+# FMMAX uses all the cores given to it in each eigensolve; the comparison of the 19 angles
+# above is fairer.
+
+cost_figure(vcat([(; code = "FMMAX", label = "$(Int(only(f["num_terms"]))) terms",
+                   time = only(f["t_solve"]), error = jones_error(jones(f), T_paper))
+                  for f in values(fmmax_runs)],
+                 [(; code = "vFPSS-S", label = "$(c.Nx) px", time = c.res.wall, r.error)
+                  for (c, r) in zip(convergence, rows) if c.smoothing === :kottke]),
+            unc_straight; title = "straight pillar, θ = 0 and 45°")
 
 # ## The scalloped pillar
 #

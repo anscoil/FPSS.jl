@@ -226,9 +226,8 @@ function convergence_figure(rows, fmmax_errors, uncertainty)
 end
 
 """
-Error against time for the scalloped pillar at θ = 0: FMMAX with the layers of its
-staircase, FPSS with its pixels per cell; gray band: estimated error of the reference
-itself.
+Error against time: one line per code, each point labeled (terms or layers of FMMAX,
+pixels of FPSS); gray band: estimated error of the reference itself.
 """
 function cost_figure(points, uncertainty; title = "scalloped pillar, θ = 0")
     fig = Figure(size = (900, 540))
@@ -248,7 +247,7 @@ function cost_figure(points, uncertainty; title = "scalloped pillar, θ = 0")
         end
     end
     xlims!(ax, tmin, tmax)
-    ylims!(ax, 1e-3, 1e-1)
+    ylims!(ax, 1e-3, max(1e-1, 2maximum(q.error for q in points)))
     axislegend(ax; position = :lb)
     fig
 end
