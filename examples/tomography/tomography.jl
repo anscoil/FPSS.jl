@@ -2,14 +2,21 @@
 # the periodic window of the comparison and solved by the models of the hierarchy, their
 # fields on the planes z_in and z_out compared with MSTM (references/tomo_mstm.py).
 #
-# Models:
+# Models, the truncations numbered by their round trips from zero (the last one computes
+# the outputs, T from the state of the series and R from its next term), which is
+# propagate(...; itmax = n - 1):
 #   :S    vFPSS-S   vectorial, converged fixed point (Krylov solver)
 #   :SN   vFPSS-S   vectorial, Neumann iterations until neumann_rtol (real gauge)
-#   :S1   vFPSS-S1  vectorial, one round trip from zero (single reflections), real gauge
-#   :S0   vFPSS-S0  vectorial, forward pass alone, real gauge
+#   :S2   vFPSS-S2  vectorial, two round trips (T: double reflections; R: up to triple
+#                   ones), real gauge
+#   :S1   vFPSS-S1  vectorial, one round trip (T: multislice with exact propagator; R:
+#                   single reflections, the one-return approximation), real gauge
 #   :sS   sFPSS-S   scalar, converged fixed point (Krylov solver)
 #   :sSN  sFPSS-S   scalar, Neumann iterations until neumann_rtol (real gauge)
-#   :T0   sFPSS-T0  scalar, transfer form, one forward pass: the forward SSNP
+#   :T1   sFPSS-T1  scalar, transfer form, one round trip: its forward pass is the forward
+#                   SSNP (T); its R, the same scheme run back from the output, is not an
+#                   output of the SSNP, whose closure sets R = 0 (only used here in front
+#                   of a mirror, where the backward pass is the second traversal)
 #   :BPM  AS-BPM    beam propagation, angular spectrum, phase screens exp(i·k0·Δn·dz)
 #   :BPMt AS-BPM    with the obliquity weight of the screens, exp(i·k0·Δn·dz/cos θ)
 # In front of a mirror, the BPM is the double pass (rMSBP).
@@ -32,20 +39,20 @@ include(joinpath(@__DIR__, "..", "shapes.jl"))
 
 const TOMOGRAPHY = @__DIR__
 
-const MODEL_LABELS = Dict(:S => "vFPSS-S", :SN => "vFPSS-S", :S1 => "vFPSS-S1",
-                          :S0 => "vFPSS-S0", :sS => "sFPSS-S", :sSN => "sFPSS-S", :T0 => "SSNP",
-                          :BPM => "BPM", :BPMt => "BPM 1/cos θ")
+const MODEL_LABELS = Dict(:S => "vFPSS-S", :SN => "vFPSS-S", :S2 => "vFPSS-S2",
+                          :S1 => "vFPSS-S1", :sS => "sFPSS-S", :sSN => "sFPSS-S",
+                          :T1 => "SSNP", :BPM => "BPM", :BPMt => "BPM 1/cos θ")
 const MODEL_DESCRIPTIONS = Dict(
     :BPM => "beam propagation: scalar, forward only",
     :BPMt => "beam propagation, phase screens divided by cos θ",
-    :T0 => "split-step non-paraxial: scalar, forward only",
-    :S0 => "vectorial split-step, forward pass only",
-    :S1 => "vectorial split-step, single reflections",
+    :T1 => "split-step non-paraxial: scalar, forward only",
+    :S1 => "vectorial split-step, one round trip",
+    :S2 => "vectorial split-step, two round trips",
     :SN => "vectorial split-step, converged (multiple reflections)",
     :S => "vectorial split-step, converged (multiple reflections)",
     :sS => "scalar split-step, converged (multiple reflections)",
     :sSN => "scalar split-step, converged (multiple reflections)")
-const SCALAR_MODELS = (:sS, :sSN, :T0, :BPM, :BPMt)
+const SCALAR_MODELS = (:sS, :sSN, :T1, :BPM, :BPMt)
 
 # ---------------------------------------------------------------------------------------
 # Phantoms
@@ -178,7 +185,7 @@ function gauge(ph, num)
 end
 
 """
-Parameters with the real gauge n0 = n_medium. The truncated models (S0, S1, T0) are
+Parameters with the real gauge n0 = n_medium. The truncated models (S1, S2, T1) are
 approximations of the physics only in that gauge: in a complex one, the terms that a
 truncation drops include part of the propagation in the water itself.
 """
@@ -281,8 +288,9 @@ end
 
 """
 propagate with the Krylov solver of num (p = nothing), p plain fixed-point iterations
-(p an integer: 0 is one round trip from zero), or Neumann iterations until neumann_rtol
-(p = :neumann). Returns (fields, iterations).
+before the round trip of the outputs (p an integer: the truncation of p + 1 round trips,
+S1 for p = 0), or Neumann iterations until neumann_rtol (p = :neumann). Returns (fields,
+iterations).
 """
 function solve_system(system, num, p)
     if isnothing(p)
@@ -420,11 +428,11 @@ function run_models(ph, W, N, num, ε; models, verbose::Bool = true)
     solve_model(model) =
         model === :S ? run_vectorial(ε, ph, W, N, num) :
         model === :SN ? run_vectorial(ε, ph, W, N, real_gauge(num); p = :neumann) :
-        model === :S1 ? run_vectorial(ε, ph, W, N, real_gauge(num); p = 1) :
-        model === :S0 ? run_vectorial(ε, ph, W, N, real_gauge(num); p = 0) :
+        model === :S2 ? run_vectorial(ε, ph, W, N, real_gauge(num); p = 1) :
+        model === :S1 ? run_vectorial(ε, ph, W, N, real_gauge(num); p = 0) :
         model === :sS ? run_scalar(n, ph, W, N, num) :
         model === :sSN ? run_scalar(n, ph, W, N, real_gauge(num); p = :neumann) :
-        model === :T0 ? run_scalar(n, ph, W, N, num; p = 0, stateful = false) :
+        model === :T1 ? run_scalar(n, ph, W, N, num; p = 0, stateful = false) :
         model === :BPM ? run_bpm(n, ph, W, N, num) :
         model === :BPMt ? run_bpm(n, ph, W, N, num; tilted = true) :
         error("unknown model $model")
@@ -445,7 +453,7 @@ end
 Run each model before the timed runs, so that their times are those of the solutions:
 once on a coarse grid of the same window (32 × 32 pixels, a few iterations), which
 compiles the code, then, for the models of a few round trips at most (cheap: the forward
-models and S1), once on the grid of the run, which also takes the costs of the first
+models, S1 and S2), once on the grid of the run, which also takes the costs of the first
 call at a size out of their times (FFT plans made on the fly, first allocations on the
 GPU), costs of the order of their own time. The iterative models (S, SN, sS, sSN), whose
 times are seconds, run only on the coarse grid.
@@ -453,7 +461,7 @@ times are seconds, run only on the coarse grid.
 function warm_up(ph, W, N, num, ε; models)
     small = merge(num, (; itmax = 3, neumann_itmax = 2))
     run_models(ph, W, 32, small, voxelize(ph, W, 32, small); models, verbose = false)
-    cheap = filter(in((:BPM, :BPMt, :T0, :S0, :S1)), models)
+    cheap = filter(in((:BPM, :BPMt, :T1, :S1, :S2)), models)
     isempty(cheap) || run_models(ph, W, N, num, ε; models = cheap, verbose = false)
     nothing
 end

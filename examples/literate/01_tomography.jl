@@ -16,23 +16,46 @@
 # 10⁻¹². It is computed once by `references/tomo_mstm.py` and kept in `data/`.
 #
 # **Models.** All of them work on the same voxel map of the sample, on a periodic window
-# with absorbing bands at its edges (the reference is a single isolated case_sphere):
+# with absorbing bands at its edges (the reference is a single isolated sphere):
 #
 # | model | what it computes |
 # | --- | --- |
 # | BPM | beam propagation method: angular-spectrum propagation and phase screens, scalar, forward only |
 # | SSNP | split-step non-paraxial method: scalar wave equation, second order in z, forward only |
 # | sFPSS-S | scalar split-step of FPSS, converged fixed point: the best that a scalar model gives |
-# | vFPSS-S0 | vectorial split-step of FPSS, forward pass only |
-# | vFPSS-S1 | the same with the single reflections: one round trip of the fixed point |
-# | vFPSS-S | the converged fixed point: all multiple reflections |
+# | vFPSS-S1 | vectorial split-step of FPSS, one round trip |
+# | vFPSS-S2 | the same, two round trips |
+# | vFPSS-S | the converged fixed point: all the multiple reflections |
 #
 # SSNP is the published method, the usual forward model of diffraction tomography;
 # sFPSS-S is the best scalar solution, with all the reflections, so that the comparison
-# separates what the polarization brings from what the reflections bring. The forward
-# models have no reflected field. In front of the mirror, the BPM and SSNP go
-# down to the mirror and back up (double pass, as rMSBP), with no reflection by the
-# sphere itself.
+# separates what the polarization brings from what the reflections bring.
+#
+# **The truncations.** FPSS solves for the backward amplitudes on the planes of the
+# volume, as the fixed point of a round trip: a forward pass from the incident field,
+# then a backward pass. A truncation stops after n round trips from zero amplitudes,
+# which is its cost, and the last round trip gives the outputs. They do not come from
+# the same state: the forward pass computes the transmitted field from the backward
+# amplitudes of the previous round trips, and the backward pass the reflected field from
+# the new ones. Hence:
+#
+# - vFPSS-S1, one round trip: its forward pass starts from zero amplitudes, so that its
+#   transmitted field keeps the forward scattering only (a multislice scheme with the
+#   exact propagator); its backward pass brings back the reflections that this forward
+#   pass generated, so that its reflected field keeps the single reflections (the
+#   one-return approximation of seismic imaging);
+# - vFPSS-S2, two round trips: the double reflections in the transmitted field, up to
+#   the triple ones in the reflected field.
+#
+# **SSNP.** It propagates the field and its derivative along z from the incident field
+# alone, as an initial-value problem: in FPSS terms, the forward pass of one round trip of
+# the transfer form (sFPSS-T1), whose transmitted field is that of the SSNP. The SSNP
+# assumes no reflected field at the input and does not compute one. The backward pass of
+# sFPSS-T1 would give one, by running the same scheme back from the output once the
+# condition on the backward part is imposed there; that is not an output of the SSNP, and
+# it is not shown here. The BPM and SSNP thus have no reflected field. In front of the
+# mirror, they go down to the mirror and back up (double pass, as rMSBP), with no
+# reflection by the sphere itself.
 #
 # **What is compared.** The x component of the field, for an incident wave polarized
 # along x, on two planes 1 µm away from the object:
@@ -54,7 +77,7 @@
 # the maps show the polarization x.
 #
 # The first run computes the MSTM references and the models, a few minutes on a CPU for
-# the spheres, longer for the case_bead; the results are kept in `data/` with their settings,
+# the spheres, longer for the bead; the results are kept in `data/` with their settings,
 # and a later run reads them back.
 
 const DEVICE = Symbol(get(ENV, "FPSS_DEVICE", "cpu"))   # :gpu: FPSS_DEVICE=gpu, see make_notebooks.jl
@@ -93,13 +116,13 @@ const BEAD = (; n0_re = 1.33, gauge_im = 0.1, dz = 0.01, step = 2, solver = "bic
               itmax = 1500)
 const CASES = Dict(
     :sphere => (; phantom = "sphere", window = 2, absorber = 2.0,
-                models = [:BPM, :T0, :sSN, :S0, :S1, :SN]),
+                models = [:BPM, :T1, :sSN, :S1, :S2, :SN]),
     :sphere_mirror => (; phantom = "sphere", window = 2, absorber = 2.0, mirror_gap = 0.25,
-                       models = [:BPM, :T0, :sSN, :S0, :S1, :SN]),
+                       models = [:BPM, :T1, :sSN, :S1, :S2, :SN]),
     :bead => (; phantom = "bead", window = 4, absorber = 2.0, BEAD..., n0_re = 1.40,
-              models = [:BPM, :T0, :sS, :S]),
+              models = [:BPM, :T1, :sS, :S]),
     :bead_mirror => (; phantom = "bead", window = 4, absorber = 2.0, mirror_gap = 0.25,
-                     BEAD..., solver = "gmresdr40_f16", models = [:BPM, :T0, :sS, :S]),
+                     BEAD..., solver = "gmresdr40_f16", models = [:BPM, :T1, :sS, :S]),
 )
 
 """Settings of a case: phantom (with its mirror), window, numerical parameters."""
@@ -164,8 +187,8 @@ end;
 # The maps cover the object and its surroundings, inside the absorbing bands.
 
 const COLORS = Dict(:mstm => :black, :BPM => :steelblue, :BPMt => :steelblue,
-                    :T0 => :darkorange, :sS => :goldenrod, :sSN => :goldenrod,
-                    :S0 => :mediumpurple, :S1 => :seagreen, :S => :firebrick,
+                    :T1 => :darkorange, :sS => :goldenrod, :sSN => :goldenrod,
+                    :S1 => :mediumpurple, :S2 => :seagreen, :S => :firebrick,
                     :SN => :firebrick)
 
 """Section y = 0 of the voxelized sample, with the planes of the comparison."""
@@ -207,7 +230,7 @@ reference_field(c, which) = main_field(c, c.ref[which === :T ? "T" : "R"])
 model_field(c, m, which) = main_field(c, getproperty(c.res[m], which))
 
 """Whether a model computes a reflected field (the forward ones do in front of a mirror)."""
-reflects(c, m) = is_mirror(c.ph) || m in (:S0, :S1, :S, :SN, :sS, :sSN)
+reflects(c, m) = is_mirror(c.ph) || m in (:S1, :S2, :S, :SN, :sS, :sSN)
 
 """Errors of the models of a case (rms over the two polarizations), by model."""
 case_errors(c) = Dict(m => rms_errors(c.res[m], c.ref, c.ph, c.W, c.N, c.num)
@@ -304,7 +327,7 @@ function error_table(c)
     for m in c.models
         r = c.res[m]
         R = reflects(c, m) ? percent(e[m].R) : "none (forward only)"
-        desc = mirror && m in (:BPM, :BPMt, :T0) ? MODEL_DESCRIPTIONS[m] * ", double pass" :
+        desc = mirror && m in (:BPM, :BPMt, :T1) ? MODEL_DESCRIPTIONS[m] * ", double pass" :
                MODEL_DESCRIPTIONS[m]
         cols = mirror ? [R] : [percent(e[m].T), R]
         push!(lines, "| $(MODEL_LABELS[m]) | $desc | " * join(cols, " | ") *
@@ -326,7 +349,7 @@ sample_section(case_sphere)
 # The transmitted field. Top left, the field scattered by the sphere according to MSTM;
 # the other maps show the error of each model with respect to it, all on the same scale.
 # Expected (runs of the paper): about 1.6 % for the BPM, 2 % for SSNP, sFPSS-S and
-# vFPSS-S0, and 0.15 % for vFPSS-S1 and S, ten times closer to MSTM. The converged scalar
+# vFPSS-S1, and 0.15 % for vFPSS-S2 and S, ten times closer to MSTM. The converged scalar
 # solution does no better than SSNP: on T, the gain comes from the vectorial model.
 
 field_maps(case_sphere; which = :T)
@@ -337,7 +360,12 @@ profiles(case_sphere; which = :T)
 
 # The reflected field: the light that the sphere sends back toward the source. Only the
 # split-step models of FPSS compute it, the BPM and SSNP propagate forward only.
-# Expected: about 40 % for the scalar sFPSS-S, 7 to 9 % for the vectorial ones.
+# Expected: about 9 % for vFPSS-S1, whose reflected field keeps the single reflections,
+# 8.5 % for S2 and 7.4 % for the converged S: most of the backscattering of this weak
+# sphere is single reflection. The scalar sFPSS-S, converged, stays at about 40 %: for
+# an incident wave polarized along x, the backscattered x component mixes two amplitudes
+# of the sphere, for the scattering in the plane of the polarization and perpendicular
+# to it, which differ in the backward directions, and a scalar model has only one.
 #
 # Why is R less accurate than T? Not because the models compute it worse in absolute
 # terms, but because it is a much smaller quantity, measured relative to itself:
@@ -357,11 +385,11 @@ profiles(case_sphere; which = :T)
 # the bead, while finer slices, more sub-samples or the anisotropic smoothing change it
 # little.
 
-field_maps(case_sphere; which = :R, models = [:sSN, :S0, :S1, :SN])
+field_maps(case_sphere; which = :R, models = [:sSN, :S1, :S2, :SN])
 
 #-
 
-profiles(case_sphere; which = :R, models = [:sSN, :S0, :S1, :SN])
+profiles(case_sphere; which = :R, models = [:sSN, :S1, :S2, :SN])
 
 #-
 
@@ -375,7 +403,7 @@ error_table(case_sphere)
 # 3.8), the backscattering of the sphere itself being a small part of it: the error is
 # that of a double transmission, as small as on T.
 # Expected: about 2.3 % for the BPM, 1.6 % for SSNP, 1.4 % for sFPSS-S, 2.5 % for
-# vFPSS-S0, 0.15 % for vFPSS-S1 and 0.12 % for vFPSS-S.
+# vFPSS-S1, 0.15 % for vFPSS-S2 and 0.12 % for vFPSS-S.
 
 case_mirror = compute(:sphere_mirror);
 sample_section(case_mirror)
@@ -395,7 +423,7 @@ error_table(case_mirror)
 # ## The polystyrene bead
 #
 # A bead of 3 µm, Δn = 0.26, with a phase delay of about 9 rad through its center. The
-# truncations vFPSS-S0 and S1, in the real reference index, diverge on such a contrast
+# truncations vFPSS-S1 and S2, in the real reference index, diverge on such a contrast
 # and are not computed; sFPSS-S and vFPSS-S are the converged solutions, with the complex
 # reference index. Expected on T: about 21 % for the BPM, 27 % for SSNP, 8.4 % for
 # sFPSS-S and 1.2 % for vFPSS-S. Here the reflections inside the bead matter even in the
@@ -454,7 +482,7 @@ BEAD_MIRROR ? error_table(case_bead_mirror) : nothing
 # reflected field).
 
 let order = [:sphere, :sphere_mirror, :bead, :bead_mirror]
-    columns = (:BPM, :T0, :sSN, :S0, :S1, :SN)
+    columns = (:BPM, :T1, :sSN, :S1, :S2, :SN)
     lines = ["| case | " * join((MODEL_LABELS[m] for m in columns), " | ") * " |",
              "|" * repeat(" --- |", 1 + length(columns))]
     for id in filter(in(keys(COMPUTED)), order)

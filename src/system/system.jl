@@ -379,6 +379,15 @@ Fields of the system, `(reflected, transmitted)`: the fixed point is solved by `
 `solver = nothing`, the fixed point is replaced by `itmax` plain iterations (default 1)
 from the current state: `itmax = 0` is a single round trip from it (from zero for a new
 system: the double pass of a BPM on a mirror, rMSBP), `itmax = 1` two round trips.
+From zero, `itmax = n - 1` is the truncation of n round trips, FPSS-Sn (or Tn) of the
+paper. The two fields of that last round trip do not come from the same state: its
+forward pass gives the transmitted field from the state of the iterations, its backward
+pass the reflected field from the state that this forward pass updates. From zero, the
+transmitted field of Sn thus keeps the reflections up to order 2(n - 1) and the
+reflected field those up to order 2n - 1: one round trip gives a multislice transmitted
+field and single reflections. With a stateless component (transfer form), the forward
+pass of the first round trip is the forward SSNP; its reflected field, the same scheme
+run back from the output, is not an output of the SSNP.
 Without state (unidirectional components only), a single pass, whatever the solver.
 """
 function propagate(s::BidirectionalSystem,
