@@ -1,0 +1,22 @@
+# Resonant grating of the paper (notebooks/fano/fano_structure.toml of the paper
+# repository), lengths in µm. Lamellar grating, lines along y, normal incidence from the
+# superstrate (n1). One period: a groove of index n1 over (1 - fill)·period, then a line
+# of index n2.
+
+[structure]
+n1 = 1.0        # superstrate and grooves
+n2 = 3.8        # lines
+n3 = 1.5        # substrate
+h = 0.1         # thickness
+period = 0.9
+fill = 0.85     # fraction of n2 in one period
+
+[scan]
+# The wavelengths of the paper: 1 nm steps on half nanometers (never exactly on a
+# Rayleigh wavelength, λ = period·n1 = 0.9 or period·n3 = 1.35, where an order grazes)
+lam_min = 0.7505
+lam_max = 1.8045
+n_lam = 1055
+
+[fmmax]
+nx_eps = 1800   # samples of ε over a period for its Fourier coefficients (0.5 nm)
