@@ -170,7 +170,8 @@ run_table([("vFPSS-S, $(c.Nx) px, $(c.smoothing)", c.num, c.res) for c in conver
 # per slice, at no extra cost. Both codes are run at θ = 0, FMMAX with 401 terms and 24, 48
 # and 96 layers, and vFPSS-S with 30, 40 and 60 pixels per side, with the settings of use
 # (single precision, tolerance 10⁻⁴). The reference of the paper is uncertain to about
-# 5×10⁻³.
+# 5×10⁻³. A small solve runs first, so that the compilation stays out of the times of
+# vFPSS-S.
 
 const LAYERS = [24, 48, 96]
 fmmax_scallop = [L => fmmax_pillar(scalloped, [0.0], 400; layers = L, batch = 1)
@@ -179,7 +180,6 @@ fmmax_scallop = [L => fmmax_pillar(scalloped, [0.0], 400; layers = L, batch = 1)
 #-
 
 scallop_runs = cached("pillars_scalloped", (30, 40, 60)) do
-    # A small solve first, so that the compilation stays out of the times
     solve_angles(scalloped, pillar_numerics(scalloped; Nx = 12, nz = 16), [0.0]; device,
                  ntasks)
     [Nx => (num = pillar_numerics(scalloped; Nx),
