@@ -154,12 +154,13 @@ const CASES = Dict(
 case_sphere = compute(:sphere);
 sample_section(case_sphere)
 
-# The transmitted field comes first. The top left map is the field scattered by the
-# sphere according to MSTM, and the other maps show the error of each model with respect
-# to it, all on the same scale. The runs of the paper give errors of about 1.6 % for the
-# BPM, 2 % for SSNP, sFPSS-S and vFPSS-S1, and 0.15 % for vFPSS-S2 and vFPSS-S, ten times
-# closer to MSTM. The converged scalar solution does no better than SSNP: on T, the gain
-# comes from the vectorial model.
+# The transmitted field comes first. The top left map is the field scattered by the sphere
+# according to MSTM, and the other maps show the error of each model with respect to it, all
+# on the same scale. The BPM, SSNP, the converged scalar solution and the vectorial model
+# with a single round trip all stay at an error of about 2 %. The vectorial model with two
+# round trips or more is ten times closer to MSTM. The gain on T therefore needs both the
+# polarization and the double reflections inside the sphere: the scalar model gets nothing
+# from the reflections, and the vectorial one nothing without them.
 
 field_maps(case_sphere; which = :T)
 
@@ -169,31 +170,26 @@ profiles(case_sphere; which = :T)
 
 # The reflected field is the light that the sphere sends back toward the source. Only the
 # split-step models of FPSS compute it, since the BPM and SSNP propagate forward only. The
-# runs of the paper give an error of about 9 % for vFPSS-S1, whose reflected field
-# contains the single reflections, 8.5 % for vFPSS-S2 and 7.4 % for the converged
-# vFPSS-S: most of the backscattering of this weak sphere is single reflection. The
-# converged scalar solution sFPSS-S stays at about 40 %. For an incident wave polarized
-# along x, the backscattered x component mixes two scattering amplitudes of the sphere,
-# one for the scattering in the plane of the polarization and one for the scattering
-# perpendicular to it. These two amplitudes differ in the backward directions, and a
-# scalar model has only one.
+# vectorial models reach an error of 7 to 9 % whatever the number of round trips: the
+# backscattering of this weak sphere is mostly single reflection. The scalar solution stays
+# at about 40 %, even converged. For an incident wave polarized along x, the backscattered x
+# component mixes two scattering amplitudes of the sphere, one for the scattering in the
+# plane of the polarization and one for the scattering perpendicular to it. These two
+# amplitudes differ in the backward directions, and a scalar model has only one.
 #
-# Why is R less accurate than T? The models do not compute it worse in absolute terms,
-# but it is a much smaller quantity, and its error is measured relative to itself. The
-# backscattered field is about 300 times weaker than the field scattered forward (largest
-# values of about 0.008 and 2.3 for an incident amplitude of 1), whereas the absolute
-# errors are comparable, about 0.01 on both, in the raw fields of the paper along the
-# line y = 0. Moreover, the forward field depends mostly on the phase accumulated through
-# the object, which the voxels reproduce well. The backward field comes from the
-# variations of the index along z at the period λ/2n ≈ 0.2 µm, the Bragg condition of
-# backscattering, and therefore depends on the position of the surface of the sphere to a
-# few tens of nanometers. A lateral pixel of 71 nm renders this position less well where
-# the surface is inclined.
+# Why is R less accurate than T? The models do not compute it worse in absolute terms, but
+# it is a much smaller quantity, and its error is measured relative to itself. The
+# backscattered field is about 300 times weaker than the field scattered forward, whereas
+# the absolute errors on the two are comparable. Moreover, the forward field depends mostly
+# on the phase accumulated through the object, which the voxels reproduce well. The backward
+# field comes from the variations of the index along z at the period λ/2n ≈ 0.2 µm, the
+# Bragg condition of backscattering, and therefore depends on the position of the surface of
+# the sphere to a few tens of nanometers. A lateral pixel of 71 nm renders this position
+# less well where the surface is inclined.
 #
 # Accordingly, the error on R decreases with the lateral pixel. In the runs of the paper,
-# halving the pixel brings the error from 5.7 to 4.5 % for this sphere and from 8 to
-# 4.7 % for the bead, whereas finer slices, more sub-samples or the anisotropic smoothing
-# change it little.
+# halving the pixel lowers it by about a fifth for this sphere and by 40 % for the bead,
+# whereas finer slices, more sub-samples or the anisotropic smoothing change it little.
 
 field_maps(case_sphere; which = :R, models = [:sSN, :S1, :S2, :SN])
 
@@ -209,11 +205,11 @@ error_table(case_sphere)
 #
 # The same sphere is placed 0.25 µm below a perfect mirror. The light crosses it, reflects
 # on the mirror, and crosses it again on its way back, so that all the models now give a
-# returned field. This field is dominated by the light transmitted twice through the
-# sphere (its largest value is about 3.8), the backscattering of the sphere itself being a
-# small part of it. Its error is therefore that of a double transmission, as small as on
-# T. The runs of the paper give about 2.3 % for the BPM, 1.6 % for SSNP, 1.4 % for
-# sFPSS-S, 2.5 % for vFPSS-S1, 0.15 % for vFPSS-S2 and 0.12 % for vFPSS-S.
+# returned field. This field is dominated by the light transmitted twice through the sphere,
+# the backscattering of the sphere itself being a small part of it. Its error is therefore
+# that of a double transmission, as small as on T, and the models rank as they did on T:
+# about 2 % for the scalar models and the single round trip, ten times less for the
+# vectorial model with two round trips or more.
 
 case_mirror = compute(:sphere_mirror);
 sample_section(case_mirror)
@@ -232,17 +228,16 @@ error_table(case_mirror)
 
 # ## The polystyrene bead
 #
-# The bead is 3 µm in diameter, with Δn = 0.26, and the phase delay through its center
-# is about 9 rad. With the real reference index, the truncations vFPSS-S1 and vFPSS-S2
-# diverge at such a contrast, and they are not computed. sFPSS-S and vFPSS-S are the
-# converged solutions, with the complex reference index.
+# The bead is 3 µm in diameter, with Δn = 0.26, and the phase delay through its center is
+# about 9 rad. With the real reference index, the truncations vFPSS-S1 and vFPSS-S2 diverge
+# at such a contrast, and they are not computed. sFPSS-S and vFPSS-S are the converged
+# solutions, with the complex reference index.
 #
-# On T, the runs of the paper give about 21 % for the BPM, 27 % for SSNP, 8.4 % for
-# sFPSS-S and 1.2 % for vFPSS-S. The reflections inside the bead thus matter even in the
-# scalar model, as the step from SSNP to sFPSS-S shows, and the polarization brings the
-# rest, from sFPSS-S to vFPSS-S. On R, vFPSS-S is at about 8 %, and drops to 4.7 % with a
-# pixel of 36 nm instead of 71 nm; the backscattered field is about 34 times weaker than
-# the field scattered forward. The scalar solution misses R completely, at about 140 %.
+# At this contrast, the forward models fail, with errors of 20 to 30 % on T. The reflections
+# inside the bead matter even in the scalar model, whose converged solution divides the
+# error by three, and the polarization brings the rest: the converged vectorial solution is
+# at about 1 %. On R, the vectorial solution is at about 8 %, an error that halves with a
+# pixel twice smaller, whereas the scalar solution misses the reflected field entirely.
 
 case_bead = compute(:bead);
 sample_section(case_bead)
@@ -268,11 +263,11 @@ profiles(case_bead; which = :R, models = [:sS, :S])
 error_table(case_bead)
 
 # The bead below the mirror is computed by default on GPU only (`BEAD_MIRROR`). Its
-# converged solutions use GMRES-DR, with a basis of 40 vectors stored in half precision.
+# converged solutions use GMRES-DR, with a basis of 40 vectors stored in half precision:
 # BiCGStab needs 386 products for vFPSS-S and does not converge for sFPSS-S, whereas
-# GMRES-DR needs about 70 and 170 products, some 15 s each on a GPU. The runs of the paper
-# give about 70 % for the BPM in double pass, 98 % for SSNP, 16 % for sFPSS-S and 1.8 %
-# for vFPSS-S.
+# GMRES-DR converges in about 70 and 170 products. Below the mirror, the light crosses the
+# bead twice, and the forward models lose the field almost entirely. The converged scalar
+# solution keeps an error of about 16 %, and only the vectorial one stays below 2 %.
 
 if BEAD_MIRROR
     case_bead_mirror = compute(:bead_mirror)
@@ -289,8 +284,16 @@ BEAD_MIRROR ? error_table(case_bead_mirror) : nothing
 
 # ## Summary
 #
-# The table gathers the errors in the pupil against MSTM for every computed case: the
-# transmitted field T relative to the scattered field, and the reflected field R relative
-# to itself. "none" marks a model that gives no reflected field.
+# The table gathers the errors against MSTM for every case: the transmitted field T relative
+# to the scattered field, and the reflected field R relative to itself; "none" marks a model
+# that gives no reflected field.
+#
+# For a weak contrast, the forward models transmit the field to about 2 %, and the vectorial
+# split step with two round trips or more is ten times more accurate. It is also the only
+# model that gives the reflected field, which it computes to a few percent, the single
+# reflections dominating. For the bead, the forward models fail, and only the converged
+# vectorial solution remains accurate, on T as on R, alone or below a mirror. A scalar
+# model, even converged, misses the reflected field, because the backscattering of a sphere
+# depends on the polarization.
 
 summary_table([:sphere, :sphere_mirror, :bead, :bead_mirror])

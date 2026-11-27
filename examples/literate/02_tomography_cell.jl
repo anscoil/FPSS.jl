@@ -102,10 +102,9 @@ const CASES = Dict(
 case_cell = compute(:cell);
 sample_section(case_cell; projection = true)
 
-# For the transmitted field, the runs of the paper give errors of about 1.7 % for the BPM,
-# 1.4 % for SSNP, 2.3 % for vFPSS-S1, 0.31 % for vFPSS-S2 and 0.14 % for the converged
-# vFPSS-S. As for the weak sphere, the forward pass alone (vFPSS-S1) does no better than
-# the BPM, and the gain comes with the second round trip.
+# As for the weak sphere of notebook 01, the forward models and the single round trip stay
+# at an error of about 2 % on the transmitted field, and the vectorial model gains an order
+# of magnitude with the second round trip, slightly more when converged.
 
 field_maps(case_cell; which = :T)
 
@@ -130,12 +129,12 @@ error_table(case_cell)
 
 # ## The cell below a mirror
 #
-# The cell is placed 0.25 µm below a perfect mirror, so that the light crosses it twice.
-# The runs of the paper give about 5 % for the BPM in double pass (rMSBP), 1.9 % for SSNP
-# in double pass, 6 % for vFPSS-S1, 0.8 % for vFPSS-S2, which adds the bounces between
-# the cell and the mirror, and 0.3 % for the converged solution. These runs used a medium
-# of permittivity −10⁸ as the mirror, instead of the exact mirror used here, which
-# changes the results only at the rounding of these values.
+# The cell is placed 0.25 µm below a perfect mirror, so that the light crosses it twice. The
+# forward models in double pass and the single round trip reach errors of 2 to 6 %. The
+# second round trip, which adds the bounces between the cell and the mirror, brings the
+# error below 1 %, and the converged solution to a few tenths of a percent. The runs of the
+# paper modeled the mirror by a medium of permittivity −10⁸, and the notebook uses an exact
+# mirror; the difference is negligible.
 
 case_cell_mirror = compute(:cell_mirror);
 sample_section(case_cell_mirror; projection = true)
@@ -167,9 +166,9 @@ error_table(case_cell_mirror)
 # about 1/cos θ, and its errors differ between p and s much more than those of the
 # vectorial models.
 #
-# On T, the runs of the paper give about 3.8 % for the corrected BPM, 2.3 % for SSNP,
-# 2.7 % for vFPSS-S1 and 0.30 % for vFPSS-S2. The scalar fixed point sFPSS-S, computed here
-# by Neumann iterations stopped after 50 iterations, does no better than SSNP. No
+# At this angle too, the vectorial model with two round trips is the only one well below 1 %
+# on T, the scalar models and the single round trip staying at a few percent. The scalar
+# fixed point sFPSS-S, computed here by 50 Neumann iterations, does no better than SSNP. No
 # converged vectorial solution is computed at this angle.
 
 case_cell30 = compute(:cell30);
@@ -183,10 +182,9 @@ field_maps(case_cell30; which = :T)
 
 profiles(case_cell30; which = :T)
 
-# The next table gives the errors on the transmitted field for each incident
-# polarization. The runs of the paper give 3.2 % in p and 4.2 % in s for the corrected
-# BPM, 2.9 % and 1.6 % for SSNP, 2.8 % and 1.5 % for sFPSS-S, and 0.23 % and 0.35 % for
-# vFPSS-S2.
+# The next table separates the two incident polarizations. The non-paraxial scalar models,
+# SSNP and sFPSS-S, are about twice less accurate in p than in s, as expected from their
+# overestimate of the scattering in p, whereas the vectorial model treats both alike.
 
 polarization_table(case_cell30; models = [:BPMt, :T1, :sSN, :S2])
 
@@ -197,11 +195,11 @@ error_table(case_cell30)
 # ## The cluster of beads
 #
 # Seven beads of 1 µm are arranged in two layers, so that the light scattered by one bead
-# reaches the others. With the reference index of the water, the truncations diverge at
-# such a contrast, and the converged solutions use the reference 1.33 + 0.1i. On T, the
-# runs of the paper give about 9 % for the BPM, 12 % for SSNP, 7 % for the converged
-# scalar solution sFPSS-S and 1.1 % for vFPSS-S. On R, vFPSS-S is at 5.5 %, whereas the
-# scalar solution misses the reflected field entirely, at about 100 %.
+# reaches the others. With the reference index of the water, the truncations diverge at such
+# a contrast, and the converged solutions use the reference 1.33 + 0.1i. As for the
+# polystyrene bead of notebook 01, the forward models and the converged scalar solution stay
+# at errors of 7 to 12 % on T, and only the converged vectorial solution reaches about 1 %.
+# It also gives the reflected field to about 5 %, which the scalar solution misses entirely.
 
 case_beads = compute(:beads);
 sample_section(case_beads; projection = true)
@@ -228,8 +226,8 @@ error_table(case_beads)
 
 # ## The cluster below a mirror
 #
-# The cluster is placed 0.25 µm below the mirror. The runs of the paper give about 13 %
-# for the BPM in double pass, 11 % for SSNP in double pass and 1.2 % for vFPSS-S.
+# The cluster is placed 0.25 µm below the mirror. The forward models in double pass keep
+# errors above 10 %, whereas the converged vectorial solution stays at about 1 %.
 
 case_beads_mirror = compute(:beads_mirror);
 sample_section(case_beads_mirror; projection = true)
@@ -248,10 +246,20 @@ error_table(case_beads_mirror)
 
 # ## Summary
 #
-# The table gathers the errors in the pupil against MSTM: the transmitted field T
-# relative to the scattered field, and the reflected field R relative to itself. "none"
-# marks a model that gives no reflected field, and "—" a model that was not computed. The
-# BPM corrected by 1/cos θ is computed at 30° only.
+# The table gathers the errors against MSTM: the transmitted field T relative to the
+# scattered field, and the reflected field R relative to itself. "none" marks a model that
+# gives no reflected field, and "—" a model that was not computed. The BPM corrected by
+# 1/cos θ is computed at 30° only.
+#
+# The conclusions of notebook 01 hold for these samples, which are closer to real ones. On
+# the cell, of weak contrast, the vectorial model with two round trips is about ten times
+# more accurate than the forward models on the transmitted field, at normal and oblique
+# incidence and below a mirror; at 30°, the scalar models also treat the two polarizations
+# wrongly. The lipid droplets make the truncations diverge in the reference of the water,
+# unless the plane waves at grazing angles are filtered, which costs the reflected field its
+# accuracy; the converged solution needs no filter. On the cluster of beads, where the light
+# is scattered from bead to bead, only the converged vectorial solution is accurate, on T as
+# on R.
 
 summary_table([:cell, :cell_mirror, :cell30, :beads, :beads_mirror];
               columns = (:BPM, :BPMt, :T1, :sSN, :S1, :S2, :SN))

@@ -84,14 +84,15 @@ foreach(((k, v),) -> println(rpad(k, 14), " largest error on R: ", v), pairs(err
 all(<(1e-10), values(errors)) ? println("FPSS and FMMAX agree with the Airy formula") :
     @warn "FPSS or FMMAX does not agree with the Airy formula"
 
-#-
+# The three computations agree with the Airy formula to 10⁻¹⁰, so that their markers fall
+# on top of each other; they are drawn hollow and of different sizes, so that each one
+# remains visible.
 
 fig = Figure(size = (600, 320))
 ax = Axis(fig[1, 1]; xlabel = "wavelength (µm)", ylabel = "reflection",
           title = "Slab n = $(slab.n_slab), $(slab.thickness) µm, normal incidence")
 λs = range(0.5, 1.0; length = 400)
 lines!(ax, λs, airy.(λs); color = :gray60, label = "Airy")
-# The three agree to 1e-10: hollow markers of different sizes, so that each is visible
 scatter!(ax, wavelengths, R_scalar; marker = :circle, markersize = 16,
          color = :transparent, strokecolor = :steelblue, strokewidth = 1.5,
          label = "FPSS scalar")

@@ -1,15 +1,14 @@
 # # A resonant grating: resonances, discretization and convergence of the solver
 #
-# This notebook studies the resonant grating of the paper. Its lines, of index 3.8 (close
-# to that of silicon), are 0.1 µm thick and fill 85 % of a period of 0.9 µm; they stand on
-# a glass substrate of index 1.5 and are illuminated from the air at normal incidence. The
+# This notebook studies the resonant grating of the paper. Its lines, of index 3.8 (close to
+# that of silicon), are 0.1 µm thick and fill 85 % of a period of 0.9 µm; they stand on a
+# glass substrate of index 1.5 and are illuminated from the air at normal incidence. The
 # thin layer of high index is a waveguide. At some wavelengths, a diffraction order of the
 # grating couples to one of its guided modes, which leaks back into the order 0: these
-# guided-mode resonances appear in the reflectance as sharp asymmetric peaks, of Fano
-# shape. The structure is a demanding
-# test of the vectorial split step, for three reasons: the contrast is strong (ε goes from
-# 1 to 14.4), the walls are vertical, and in TM polarization the electric field crosses
-# them.
+# guided-mode resonances appear in the reflectance as sharp asymmetric peaks, of Fano shape.
+# The structure is a demanding test of the vectorial split step, for three reasons: the
+# contrast is strong (ε goes from 1 to 14.4), the walls are vertical, and in TM polarization
+# the electric field crosses them.
 #
 # The spectra are computed from 0.75 to 2.0 µm. The paper stops at 1.80 µm, which cuts the
 # resonance at 1.76 µm in its decreasing tail; beyond 1.9 µm the reflectance only
@@ -46,8 +45,8 @@
 # option, one wavelength per Julia thread, so that Julia should be started with several
 # threads. The notebook takes a minute or two, most of it spent in FMMAX and in the
 # compilation, and the results are kept in `data/` with their settings. The paper uses the
-# same structure with scans of 1 nm and more grids; the values expected below come from
-# its runs, restricted to the wavelengths used here.
+# same structure with scans of 1 nm and more grids, and the comments below summarize its
+# results.
 
 using FPSS
 using CairoMakie
@@ -67,11 +66,11 @@ structure_figure()
 
 # ## The spectrum
 #
-# FMMAX uses the orders −40 to 40, every 4 nm; against 161 orders, its error on R is about
-# 3×10⁻⁵ in TE and 6×10⁻⁵ in TM, well below that of FPSS. FPSS is computed every 8 nm,
-# with 80 pixels per period (Δx = 11 nm) and 120 slices (Δz = 0.8 nm). The reference
-# index is 1.9494 + 0.05i, whose real part is close to √(n1·n2) for reasons given in the
-# section on the gauge. GMRES stops at a relative residual of 10⁻⁹.
+# FMMAX uses the orders −40 to 40, every 4 nm; its own error, measured against 161 orders,
+# is a few 10⁻⁵, well below that of FPSS. FPSS is computed every 8 nm, with 80 pixels per
+# period (Δx = 11 nm) and 120 slices (Δz = 0.8 nm). The reference index is 1.9494 + 0.05i,
+# whose real part is close to √(n1·n2) for reasons given in the section on the gauge. GMRES
+# stops at a relative residual of 10⁻⁹.
 
 const LAM_MAX = GRATING["scan"]["lam_max_spectrum"]
 const LAMS_REF = scan_lambdas(4; lam_max = LAM_MAX)   # 314 wavelengths
@@ -87,15 +86,14 @@ spectrum = cached("grating_spectrum", (LAMS, G)) do
 end
 spectrum_figure(ref, spectrum)
 
-# The runs of the paper, which stop at 1.80 µm, give over that range RMS differences of R
-# of 5.9×10⁻⁴ in TE and 2.6×10⁻⁴ in TM; the table gives them in its first column. The
-# largest differences, 4×10⁻³ and 1.4×10⁻³, lie on the steep flanks of the resonances,
-# where a small shift of a peak changes R a lot. The energy balance R + T = 1 holds to
-# 10⁻⁴. The small defect comes from the imaginary part of the reference index, which
-# makes the propagation steps slightly lossy; it is an error of the splitting and
-# decreases as Δz². GMRES takes 9 iterations in TE (17 at most) and 29 in TM (38 at most).
-# In TE, sFPSS-S and vFPSS-S agree to the tolerance of the solver, about 10⁻⁹, with the
-# same number of iterations, and sFPSS-S takes about half the time.
+# Both models follow FMMAX over the whole spectrum, resonances included, with an RMS
+# difference of a few 10⁻⁴; the largest differences sit on the steep flanks of the
+# resonances, where a small shift of a peak changes R a lot. The energy balance R + T = 1
+# holds to about 10⁻⁴. Its small defect comes from the imaginary part of the reference
+# index, which makes the propagation steps slightly lossy; it is an error of the splitting
+# and decreases as Δz². GMRES needs about ten iterations in TE and thirty in TM. In TE,
+# sFPSS-S and vFPSS-S agree to the tolerance of the solver, and the scalar model takes half
+# the time.
 
 spectrum_table(ref, spectrum)
 
@@ -133,9 +131,8 @@ peaks = peak_table(ref_zoom, zoom, :TE)
 #
 # The second map is at the TE resonance found above. This wavelength is longer than the
 # Rayleigh wavelength of the substrate, Λ·n3 = 1.35 µm, so that all the orders except the
-# order 0 are evanescent on both sides. The
-# orders +1 and −1 form a standing wave of period Λ/2 along x, which stays close to the
-# layer: it is the guided mode.
+# order 0 are evanescent on both sides. The orders +1 and −1 form a standing wave of period
+# Λ/2 along x, which stays close to the layer: it is the guided mode.
 #
 # The third map is at the TE resonance near 1.09 µm. This wavelength is shorter than the
 # Rayleigh wavelength of the substrate, so that the orders ±1 propagate in it, at about
@@ -157,12 +154,11 @@ near_field_figure(maps; titles = [@sprintf("%s, λ = %.4f µm, R = %.2f", s.pol,
 
 # ## Convergence in the pixel size
 #
-# The grid is refined from 20 to 160 pixels per period, with nz = 3Nx/2 slices, a ratio
-# that keeps the stiffness value s of the next section near 0.33. The reflectance is
-# computed at 66 wavelengths, every 16 nm, and compared with FMMAX using the orders −80 to
-# 80, whose own error is about 4×10⁻⁶ in TE and 1×10⁻⁵ in TM. With the symmetric
-# splitting, the error due to Δz is already negligible at these slice thicknesses, so that
-# the error measured here is that of Δx.
+# The grid is refined from 20 to 160 pixels per period, with nz = 3Nx/2 slices, a ratio that
+# keeps the stiffness value s of the next section near 0.33. The reflectance is computed at
+# 66 wavelengths, every 16 nm, and compared with FMMAX using the orders −80 to 80, whose own
+# error is below 10⁻⁵. With the symmetric splitting, the error due to Δz is already
+# negligible at these slice thicknesses, so that the error measured here is that of Δx.
 
 const LAMS_CONV = scan_lambdas(16)    # 66 wavelengths
 const NXS = [20, 40, 80, 160]
@@ -176,11 +172,9 @@ conv = cached("grating_convergence", (LAMS_CONV, NXS)) do
 end
 conv_table = convergence_table(ref80, conv, NXS);
 
-# The runs of the paper give, for 20, 40, 80 and 160 pixels, RMS errors of
-# 6.8×10⁻³, 2.3×10⁻³, 6.4×10⁻⁴ and 1.7×10⁻⁴ in TE, and 3.3×10⁻³, 7.5×10⁻⁴, 2.3×10⁻⁴ and
-# 7.5×10⁻⁵ in TM. The error thus decreases about as Δx^1.7, and the paper finds the same
-# values over 132 wavelengths. On these grids, the walls of the groove (0.135 µm wide,
-# 15 % of the period) fall on pixel edges; the last section moves them.
+# In both polarizations, the error decreases about as Δx^1.7, and reaches about 10⁻⁴ with
+# 160 pixels per period. On these grids, the walls of the groove fall on pixel edges; the
+# last section moves them.
 
 convergence_figure(conv_table)
 
@@ -222,11 +216,12 @@ stiff = cached("grating_stiffness", (LAM_S, NXS, NZS)) do
 end
 stiffness_figure(stiff; itmax = 300)
 
-# In the runs of the paper, the TM iterations range from 22 to 48 as long as s is at most
-# 0.67, whatever the number of pixels, and GMRES does not converge in 300 iterations once
-# s reaches 1.34. Along a row of the map, at a fixed number of pixels, more slices lower s
-# and the number of iterations. Along a column, at a fixed number of slices, more pixels
-# raise them: when the pixels are refined, the slices must be refined with them.
+# The grids with different numbers of pixels do fall on a single curve. As long as s stays
+# below about 0.7, GMRES converges in a few tens of iterations whatever the number of
+# pixels, and it fails once s exceeds about one. Along a row of the map, at a fixed number
+# of pixels, more slices lower s and the number of iterations. Along a column, at a fixed
+# number of slices, more pixels raise them: when the pixels are refined, the slices must be
+# refined with them.
 #
 # One case is worse than a failure. With 160 pixels and 15 slices (s = 5.4), GMRES stops
 # after 2 iterations and reports convergence, although R + T − 1 is about 2.4 (in red).
@@ -281,13 +276,13 @@ gauge = cached("grating_gauge", (LAM_S, RE_N0)) do
 end
 gauge_figure(gauge; itmax = 300)
 
-# In the runs of the paper, GMRES takes 7 to 11 iterations in TE whatever the gauge. In
-# TM, it takes 26 iterations at 1.95, 30 at 1.8 and 2.2, 53 at 1.4, 41 at 2.6 and about
-# 100 at 1.2 and 3.4, and it does not converge at 1.0 and 3.8, where the reference is the
-# air or the lines and ρ² = 0.76. The iterations thus rise in the same order as the larger
-# ρ², but not in proportion to it: in the grating, the slowest eigenvalue of the round
-# trip comes closer to one than ρ² (0.996 against 0.76 for n0 = 1). We attribute this to
-# the singular fields at the walls, without having analyzed it further.
+# In TE, the gauge hardly matters. In TM, the number of iterations is smallest when the
+# reference index is near √(n1·n2) ≈ 1.95, and grows on both sides, by a factor of about
+# four at 1.2 and 3.4; with the reference equal to the air or to the lines, GMRES does not
+# converge. The iterations thus follow the larger of the two values of ρ², but not in
+# proportion to it: in the grating, the slowest eigenvalue of the round trip comes much
+# closer to one than ρ² predicts. We attribute this to the singular fields at the walls,
+# without having analyzed it further.
 
 # ### A grazing order in a real reference
 #
@@ -315,10 +310,9 @@ for r in pitfall
     @printf("|R+T-1| = %8.1e, true residual %8.1e\n", abs(r.R + r.T - 1), r.residual)
 end
 
-# In the runs of the paper, with the real reference, GMRES reports convergence after 2
-# iterations, with R of the order of 10³⁰ and a true residual of the order of 10¹⁸. With
-# n0 = 1.95 + 0.05i, it converges in 15 iterations to R = 0.344, with R + T − 1 of
-# 5×10⁻⁶ and a true residual of 5×10⁻⁸. Together with the stiff case above, this shows
+# With the real reference, GMRES reports convergence after two iterations, on a reflectance
+# of the order of 10³⁰ that its true residual exposes at once. With the imaginary part, it
+# converges normally, to a physical result. Together with the stiff case above, this shows
 # that a solution should be checked, either by its true residual or, in a lossless
 # structure, by R + T, which costs nothing.
 
@@ -354,13 +348,10 @@ cut = cached("grating_smoothing", (LAMS_CONV, NX_CUT)) do
 end
 smooth_table = smoothing_table(ref80, cut, conv);
 
-# In the runs of the paper, the staircase gives RMS errors of 1.1×10⁻², 6.1×10⁻³ and
-# 3.4×10⁻³ for 24, 44 and 84 pixels: it converges only to first order, and is 3 to 15
-# times worse than walls on pixel edges. The isotropic smoothing is worse still, with
-# 3.0×10⁻², 1.6×10⁻² and 8.6×10⁻³, because the arithmetic mean is the wrong effective
-# permittivity for the field normal to a wall. Kottke's tensor gives 1.5×10⁻³, 4.4×10⁻⁴
-# and 1.7×10⁻⁴, and recovers the order of about 1.7 found for walls on pixel edges
-# (3.3×10⁻³, 7.5×10⁻⁴ and 2.3×10⁻⁴ for 20, 40 and 80 pixels).
+# The staircase converges only to first order, and is 3 to 15 times less accurate than with
+# the walls on pixel edges. The isotropic smoothing is worse still, because the arithmetic
+# mean is the wrong effective permittivity for the field normal to a wall. Kottke's tensor
+# restores both the accuracy and the order of about 1.7 found with the walls on pixel edges.
 
 smoothing_figure(smooth_table, grid(; Nx = 24, shift = 0.3))
 
