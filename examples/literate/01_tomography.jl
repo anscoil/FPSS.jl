@@ -59,6 +59,9 @@
 
 const DEVICE = Symbol(get(ENV, "FPSS_DEVICE", "cpu"))   # :gpu: FPSS_DEVICE=gpu, see make_notebooks.jl
 const BEAD_MIRROR = DEVICE === :gpu   # the bead below the mirror: by default on GPU only
+# On the GPU, the products of the Krylov solvers (vFPSS-S, sFPSS-S) replay a CUDA graph of
+# the round trip, recorded at the first product (graph = true of propagate): the same
+# result, without the cost of launching its many small kernels.
 
 using FPSS
 using CairoMakie
@@ -107,7 +110,8 @@ function case_settings(id)
     gap = get(spec, :mirror_gap, nothing)
     isnothing(gap) || (ph = mirror_phantom(ph, gap))
     own = (:phantom, :window, :mirror_gap, :models)
-    num = numerics(; NamedTuple{filter(k -> !(k in own), keys(spec))}(spec)..., device)
+    num = numerics(; NamedTuple{filter(k -> !(k in own), keys(spec))}(spec)..., device,
+                   graph = DEVICE === :gpu)
     (; id, ph, W, N, gap, num, models = spec.models)
 end
 

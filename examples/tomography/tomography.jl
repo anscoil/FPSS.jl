@@ -159,14 +159,15 @@ Numerical parameters of a run (keywords override the defaults):
   absorber_nepers at 45°;
 - solver: name in SOLVERS, rtol, itmax of the Krylov solver;
 - neumann_rtol, neumann_itmax: Neumann iterations (SN, sSN);
-- tilt: incidence along the order `tilt` of the window; na: pupil of the errors.
+- tilt: incidence along the order `tilt` of the window; na: pupil of the errors;
+- graph: products of the Krylov solver replayed from a CUDA graph (on the GPU).
 """
 function numerics(; kw...)
     defaults = (; T = Float32, device = identity, dz = 0.02, step = 1, strang = true,
                 supersample = 3, n0_re = nothing, gauge_im = 0.0, kcut = 0.0,
                 absorber = 0.0, absorber_nepers = 8.0, solver = "gmresdr40_f16",
                 rtol = 1e-4, itmax = 500, neumann_rtol = 1e-3, neumann_itmax = 50,
-                tilt = 0, na = 1.2)
+                tilt = 0, na = 1.2, graph = false)
     merge(defaults, kw)
 end
 
@@ -286,7 +287,8 @@ propagate with the Krylov solver of num (p = nothing), p plain fixed-point itera
 function solve_system(system, num, p)
     if isnothing(p)
         solver = SOLVERS[num.solver](system)
-        out = propagate(system, solver; itmax = num.itmax, rtol = num.T(num.rtol))
+        out = propagate(system, solver; itmax = num.itmax, rtol = num.T(num.rtol),
+                        num.graph)
         ws = solver.workspace
         out, hasproperty(ws, :element_niter) ? maximum(ws.element_niter) : ws.stats.niter
     elseif p === :neumann
