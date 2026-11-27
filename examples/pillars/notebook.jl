@@ -315,7 +315,7 @@ function fdtdx_figure(points, uncertainty)
     end
     xlims!(ax, 32, 6.5)
     ylims!(ax, uncertainty / 5, 2e-1)
-    axislegend(ax; position = :rt)
+    axislegend(ax; position = :lb)
     fig
 end
 
