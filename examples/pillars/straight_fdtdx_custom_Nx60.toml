@@ -1,0 +1,15 @@
+# FDTDX, written from the runs of the paper (notebooks/data/straight_fdtdx of the paper
+# repository, same script and parameters). T: zero-order Jones matrices T[out, in] for
+# each angle, column by column (xx, yx, xy, yy), as [re, im].
+T = [[[0.9464759578685487, 0.2241875437755613], [-3.859034026542716e-09, 2.5162993298741765e-09], [-3.1671734308809967e-09, -1.6187055172047683e-09], [0.1919294087491653, -0.9757587571583023]], [[0.5781026145861377, -0.38129723204960353], [0.3730339647662113, 0.5915705207429611], [0.3730339647662113, 0.5915705207429611], [0.578102622386128, -0.3812972234719719]]]
+machine = "GPU (RTX 4070), run of the paper"
+t_solve = 301.98508410993963
+
+[params]
+Nx = 60
+dft_tol = 1.0e-6
+dtype = "float32"
+eps = "custom"
+max_time_periods = 300
+pillar = "straight"
+thetas_deg = [0.0, 45.0]

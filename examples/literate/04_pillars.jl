@@ -287,17 +287,32 @@ rotation_figure(scallop_rotation, ref_scallop;
 #
 # Notebook 05 compares FPSS with FDTDX on supercells of 100 pillars, where no modal method
 # gives a reference. FDTDX is therefore checked first on the straight pillar, at θ = 0 and
-# 45°, with pixels of 20 and 15 nm. Its own subpixel smoothing gives each voxel a single
-# fill fraction for the three components of the field. The script of the paper instead
-# computes Kottke's tensor at the position of each component on the staggered Yee grid,
-# and writes it into the arrays of FDTDX with a symmetrized update of the off-diagonal
-# terms. Each angle and polarization is one time-domain run, stopped when the zero orders
-# have converged to 10⁻⁶, and normalized by a run in the bare substrate.
+# 45°, with pixels of 20, 15, 10 and 7.5 nm. Its own subpixel smoothing gives each voxel a
+# single fill fraction for the three components of the field. The script of the paper
+# instead computes Kottke's tensor at the position of each component on the staggered Yee
+# grid, and writes it into the arrays of FDTDX with a symmetrized update of the
+# off-diagonal terms. Each angle and polarization is one time-domain run, stopped when the
+# zero orders have converged to 10⁻⁶, and normalized by a run in the bare substrate.
+#
+# **Long computation.** The pixels of 20 and 15 nm take about two minutes in all on the
+# GPU of the paper (an RTX 4070). The finer pixels take much longer: about 5 min at 10 nm
+# with Kottke's tensor, 2 min with the smoothing of FDTDX, and 19 min at 7.5 nm with
+# Kottke's tensor only, the smoothing of FDTDX being clearly less accurate. Their results
+# are therefore stored with the notebook, in `pillars/straight_fdtdx_*.toml`, and read
+# back by default; the stored files come from the runs of the paper. With
+# COMPUTE_FDTDX_FINE = true, or if a file is missing, FDTDX runs again and rewrites it.
 
+const COMPUTE_FDTDX_FINE = false
 if RUN_FDTDX
-    fdtdx_runs = [(Nx, eps) => fdtdx_pillar(straight, ANGLES, Nx; eps,
-                                            device = DEVICE === :gpu ? "gpu" : "cpu")
+    fdtdx_device = DEVICE === :gpu ? "gpu" : "cpu"
+    fdtdx_runs = [(Nx, eps) => fdtdx_pillar(straight, ANGLES, Nx; eps, device = fdtdx_device)
                   for Nx in (30, 40) for eps in ("custom", "fdtdx")]
+    for (Nx, eps, minutes) in ((60, "custom", 5), (60, "fdtdx", 2), (80, "custom", 19))
+        f = stored_fdtdx_pillar(straight, ANGLES, Nx; eps, device = fdtdx_device, minutes,
+                                file = "straight_fdtdx_$(eps)_Nx$Nx.toml",
+                                compute = COMPUTE_FDTDX_FINE)
+        push!(fdtdx_runs, (Nx, eps) => f)
+    end
     pixel(Nx) = 1e3 * straight.a / Nx
     fdtdx_points = vcat([(; code = eps == "custom" ? "FDTDX, Kottke at the Yee positions" :
                                    "FDTDX, its own smoothing", pixel = pixel(Nx),
@@ -309,11 +324,11 @@ if RUN_FDTDX
 end
 
 # In the runs of the paper, FDTDX with Kottke's tensor at the Yee positions gives errors
-# of 4.8×10⁻² at 20 nm and 3.8×10⁻² at 15 nm, and goes on converging (1.6×10⁻² at 10 nm,
-# 9.6×10⁻³ at 7.5 nm). With its own smoothing, the errors are 7.4×10⁻² and 6.9×10⁻², 1.5
-# to 2 times larger. At the same pixel, vFPSS-S is less accurate than FDTDX at 20 nm and
-# more accurate from 15 nm down. FDTDX with Kottke's tensor is thus a sound reference for
-# the supercells, at pixels of 20 nm or less.
+# of 4.8×10⁻², 3.8×10⁻², 1.6×10⁻² and 9.6×10⁻³ at 20, 15, 10 and 7.5 nm. With its own
+# smoothing, the errors are 7.4×10⁻², 6.9×10⁻² and 3.3×10⁻² at 20, 15 and 10 nm, 1.5 to 2
+# times larger. At the same pixel, vFPSS-S is less accurate than FDTDX at 20 nm and more
+# accurate from 15 nm down. FDTDX with Kottke's tensor is thus a sound reference for the
+# supercells, at pixels of 20 nm or less.
 
 if RUN_FDTDX
     for ((Nx, eps), f) in fdtdx_runs

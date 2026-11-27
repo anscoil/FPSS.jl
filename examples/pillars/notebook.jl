@@ -39,47 +39,68 @@ end
 jones(ref) = ComplexF64.(ref["T"])
 
 """
-    stored_fmmax_pillar(p, thetas_deg, num_terms; layers, file, compute = false)
+    stored_run(run, file, params; name, minutes, machine, compute = false)
 
-FMMAX on the pillar p, as `fmmax_pillar`, for runs too long to be repeated by every reader:
-the Jones matrices are kept in the TOML file `file` of examples/pillars, distributed with
-the notebook. Without `compute`, the stored results are read when their parameters match;
-otherwise FMMAX runs, with a warning, and the file is written. Returns a Dict with the
-keys thetas (radians), T[k, out, in] and t_solve (time of the run that produced them).
+Results of a run too long to be repeated by every reader, kept in the TOML file `file` of
+examples/pillars and distributed with the notebook: the Jones matrices T[k, out, in] at the
+angles params["thetas_deg"], the time of the run and the machine. Without `compute`, the
+stored results are read when their parameters match `params`; otherwise `run()` is called,
+after a warning that it takes about `minutes` minutes, and the file is written. Returns a
+Dict with the keys thetas (radians), T and t_solve, as the results of `run_reference`.
 """
-function stored_fmmax_pillar(p, thetas_deg, num_terms; layers, file, compute::Bool = false)
+function stored_run(run, file, params; name, minutes, machine, compute::Bool = false)
     path = joinpath(@__DIR__, file)
-    params = Dict("pillar" => string(p.name), "thetas_deg" => collect(Float64, thetas_deg),
-                  "num_terms" => num_terms, "layers" => layers,
-                  "n_grid" => PILLARS["fmmax"]["n_grid"])
     if !compute && isfile(path)
         stored = TOML.parsefile(path)
         if stored["params"] == params
-            println("$file: stored results of FMMAX, computed in ",
+            println("$file: stored results of $name, computed in ",
                     @sprintf("%.0f s", stored["t_solve"]), " on ", stored["machine"])
             T = [complex(stored["T"][k][2i + o - 2]...)
-                 for k in eachindex(thetas_deg), o in 1:2, i in 1:2]
-            return Dict("thetas" => deg2rad.(params["thetas_deg"]), "T" => T,
-                        "t_solve" => [stored["t_solve"]])
+                 for k in eachindex(params["thetas_deg"]), o in 1:2, i in 1:2]
+            return Dict{String, Any}("thetas" => deg2rad.(params["thetas_deg"]), "T" => T,
+                                     "t_solve" => [stored["t_solve"]])
         end
-        println("$file: stored for other parameters, FMMAX runs again")
+        println("$file: stored for other parameters, $name runs again")
     end
-    @warn "FMMAX runs $(length(thetas_deg)) angles with $num_terms terms and $layers " *
-          "layers: about $(round(Int, 40 * length(thetas_deg) / 60)) min on 6 cores. " *
-          "The results are then stored in examples/pillars/$file."
-    ref = fmmax_pillar(p, thetas_deg, num_terms; layers, batch = 1)
+    @warn "$name runs for about $minutes min. Its results are then stored in " *
+          "examples/pillars/$file and read back by the next runs of the notebook."
+    ref = run()
     T = jones(ref)
-    out = Dict("params" => params, "t_solve" => only(ref["t_solve"]),
-               "machine" => "$(Threads.nthreads()) logical cores, $(Sys.cpu_info()[1].model)",
+    out = Dict("params" => params, "t_solve" => only(ref["t_solve"]), "machine" => machine,
                "T" => [[[real(T[k, o, i]), imag(T[k, o, i])] for i in 1:2 for o in 1:2]
                        for k in axes(T, 1)])
     open(path, "w") do io
-        println(io, "# FMMAX on the $(p.name) pillar, written by stored_fmmax_pillar ",
-                "(pillars/notebook.jl). T: zero-order Jones matrices T[out, in] for each ",
-                "angle, column by column (xx, yx, xy, yy), as [re, im].")
+        println(io, "# $name, written by stored_run (pillars/notebook.jl). T: zero-order ",
+                "Jones matrices T[out, in] for each angle, column by column (xx, yx, xy, ",
+                "yy), as [re, im].")
         TOML.print(io, out; sorted = true)
     end
     ref
+end
+
+cpu_machine() = "$(Threads.nthreads()) logical cores, $(strip(Sys.cpu_info()[1].model))"
+
+"""FMMAX on the pillar p as `fmmax_pillar`, stored in `file` (see `stored_run`)."""
+function stored_fmmax_pillar(p, thetas_deg, num_terms; layers, file, compute::Bool = false)
+    params = Dict("pillar" => string(p.name), "thetas_deg" => collect(Float64, thetas_deg),
+                  "num_terms" => num_terms, "layers" => layers,
+                  "n_grid" => PILLARS["fmmax"]["n_grid"])
+    stored_run(file, params; name = "FMMAX", compute, machine = cpu_machine(),
+               minutes = round(Int, 40 * length(thetas_deg) / 60)) do
+        fmmax_pillar(p, thetas_deg, num_terms; layers, batch = 1)
+    end
+end
+
+"""FDTDX on the straight pillar as `fdtdx_pillar`, stored in `file` (see `stored_run`)."""
+function stored_fdtdx_pillar(p, thetas_deg, Nx; eps, device, file, minutes,
+                             compute::Bool = false)
+    params = Dict("pillar" => string(p.name), "thetas_deg" => collect(Float64, thetas_deg),
+                  "Nx" => Nx, "eps" => eps, "dft_tol" => 1e-6, "max_time_periods" => 300,
+                  "dtype" => "float32")
+    machine = device == "gpu" ? "GPU" : cpu_machine()
+    stored_run(file, params; name = "FDTDX", compute, machine, minutes) do
+        fdtdx_pillar(p, thetas_deg, Nx; eps, device)
+    end
 end
 
 """
@@ -276,14 +297,14 @@ function fdtdx_figure(points, uncertainty)
     ax = Axis(fig[1, 1]; xlabel = "pixel (nm)", ylabel = "max |T − T_ref|",
               xscale = log10, yscale = log10, title = "straight pillar, θ = 0 and 45°",
               xreversed = true)
-    band!(ax, [8.0, 32.0], [1e-5, 1e-5], [uncertainty, uncertainty];
+    band!(ax, [6.0, 32.0], [1e-5, 1e-5], [uncertainty, uncertainty];
           color = (:gray, 0.2), label = "error of the reference itself")
     for (k, code) in enumerate(unique(q.code for q in points))
         s = sort(filter(q -> q.code == code, points); by = q -> q.pixel)
         scatterlines!(ax, Float64[q.pixel for q in s], Float64[q.error for q in s];
                       color = COLORS[k], markersize = 12, label = code)
     end
-    xlims!(ax, 32, 8)
+    xlims!(ax, 32, 6.5)
     ylims!(ax, uncertainty / 5, 2e-1)
     axislegend(ax; position = :rt)
     fig
