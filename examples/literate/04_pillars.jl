@@ -14,32 +14,29 @@
 # 340 nm at the mask, shrink with height by twice an indentation made of six circular
 # arcs, of sagitta 30 nm over a period of 120 nm.
 #
-# **References.** FMMAX, a rigorous coupled-wave analysis, treats the straight pillar as a
-# single layer, exactly along z, which is the ideal case of a modal method. It must
-# approximate the scalloped profile by a staircase of layers, and converges slowly with
-# their number because of the cusps of the profile. Converged references are expensive:
-# the paper uses 1605 Fourier terms for the straight pillar (31 min for 19 angles), and
-# 793 terms with 96 layers, corrected by an extrapolation in the number of layers, for the
-# scalloped one. The notebook does not recompute them by default: the Jones matrices that
-# it needs, at θ = 0 and 45° for both pillars, are stored in `pillars/pillars.toml`, and
-# the errors below are measured against them. A reference missing from the file is
-# computed by FMMAX on the first run, with a warning (about 6 min per angle of the
-# scalloped pillar), and added to the file, which later runs read.
+# **References.** The errors are measured against Jones matrices computed by FMMAX, a
+# rigorous coupled-wave analysis, in double precision, and stored in
+# `pillars/pillars.toml` at θ = 0 and 45° for both pillars.
 #
-# A reference is itself an approximation, and its own error, which we call its
-# uncertainty, is estimated from its convergence. For the straight pillar, 1605 and 3209
-# terms differ by 1.1×10⁻³, so that the reference with 1605 terms is within about 10⁻³ of
-# the exact solution. For the scalloped pillar, going from 401 to 793 terms changes the
-# result by about 5×10⁻³, and the extrapolation in the number of layers carries a
-# similar uncertainty: about 5×10⁻³. An error of FPSS or FDTDX smaller than this cannot be
-# measured against the reference, which only tells that the two agree to within its own
-# error. The figures show this level as a gray band.
+# - Straight pillar: a single layer, exact along z, with 1605 Fourier terms (31 min for
+#   19 angles on 6 cores). With 3209 terms, the result changes by 1.1×10⁻³: the reference
+#   is within about 10⁻³ of the exact solution.
+# - Scalloped pillar: FMMAX replaces the profile by a staircase of L layers, each at the
+#   profile of its mid-height, and the error of the staircase decreases only as about
+#   1/L^1.6, because of the cusps between scallops. The reference removes it by a
+#   Richardson extrapolation done with 401 terms: from T₄₀₁(96) and T₄₀₁(192), assuming an
+#   error in 1/L², the limit is T₄₀₁(∞) = (4·T₄₀₁(192) − T₄₀₁(96))/3. The correction
+#   T₄₀₁(∞) − T₄₀₁(96), about 4.6×10⁻³ at θ = 0, is then added to the result with 793
+#   terms and 96 layers: T_ref = T₇₉₃(96) + T₄₀₁(∞) − T₄₀₁(96). The uncertainty, about
+#   5×10⁻³, comes from the terms (401 → 793 changes T by 4.8×10⁻³ at 96 layers) and from
+#   the order assumed in the extrapolation (2, against 1.6 observed).
 #
-# With COMPUTE_REFERENCES = true below, the notebook computes them again
-# with FMMAX (about a quarter of an hour on 6 cores) and prints their difference with the
-# stored values. FMMAX also runs in the notebook with fewer terms, as a code compared
-# with FPSS. FDTDX, a finite-difference time-domain solver,
-# is checked on the straight pillar at the end, since notebook 05 uses it as the
+# An error below that of the reference cannot be measured: the figures show this level as
+# a gray band. A reference missing from the file is computed on the first run (about 6 min
+# per angle for the scalloped pillar) and added to it; with COMPUTE_REFERENCES = true, all
+# are computed again and compared with the stored values. FMMAX also runs below with
+# fewer terms, as a code compared with FPSS. FDTDX, a finite-difference time-domain
+# solver, is checked on the straight pillar at the end, since notebook 05 uses it as the
 # reference of the supercells.
 #
 # **Model.** vFPSS-S, the converged vectorial fixed point, solved by GMRES with deflated
