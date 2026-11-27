@@ -68,8 +68,8 @@ function scalloped_reference(p; compute::Bool = false)
     run(n, L) = jones(fmmax_pillar(p, [0.0], n; layers = L, batch = 1))
     T96, T192 = run(400, 96), run(400, 192)
     T_new = run(800, 96) .+ (4 .* T192 .- T96) ./ 3 .- T96
-    @printf("FMMAX, 793 terms, 96 layers, extrapolated: max |ΔT| = %.1e from the stored " *
-            "reference\n", jones_error(T_new, T))
+    @printf("FMMAX, 793 terms, 96 layers, extrapolated: max |ΔT| = %.1e\n",
+            jones_error(T_new, T))
     T_new, uncertainty
 end
 
