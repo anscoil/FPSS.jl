@@ -20,9 +20,13 @@
 # their number because of the cusps of the profile. Converged references are expensive:
 # the paper uses 1605 Fourier terms for the straight pillar (31 min for 19 angles), and
 # 793 terms with 96 layers, corrected by an extrapolation in the number of layers, for the
-# scalloped one. Their Jones matrices at the angles used here are stored in
-# `pillars/pillars.toml`, and the errors below are measured against them. The notebook
-# also runs FMMAX itself, with fewer terms. FDTDX, a finite-difference time-domain solver,
+# scalloped one. The notebook does not recompute them by default: the three Jones
+# matrices that it needs, at θ = 0 and 45° for the straight pillar and at θ = 0 for the
+# scalloped one, are stored in `pillars/pillars.toml`, and the errors below are measured
+# against them. With COMPUTE_REFERENCES = true below, the notebook computes them again
+# with FMMAX (about a quarter of an hour on 6 cores) and prints their difference with the
+# stored values. FMMAX also runs in the notebook with fewer terms, as a code compared
+# with FPSS. FDTDX, a finite-difference time-domain solver,
 # is checked on the straight pillar at the end, since notebook 05 uses it as the
 # reference of the supercells.
 #
@@ -43,6 +47,7 @@
 
 const DEVICE = Symbol(get(ENV, "FPSS_DEVICE", "cpu"))   # :gpu: FPSS_DEVICE=gpu, see make_notebooks.jl
 const RUN_FDTDX = DEVICE === :gpu    # FDTDX on the CPU takes much longer
+const COMPUTE_REFERENCES = false     # true: FMMAX recomputes the references of the paper
 # FPSS stays on the CPU even with the GPU: the unit cells are small (20 to 60 pixels per
 # side), a GPU would run their solves one at a time, each limited by the launch of its
 # many small kernels, whereas the CPU runs one angle and polarization per thread
@@ -107,7 +112,7 @@ rotation_figure(rotation, ref401)
 # coupling between neighboring pillars changes with θ. The last line below measures this
 # departure, about 10⁻² in both codes.
 
-T_paper, unc_straight = paper_reference("straight_0", "straight_45")
+T_paper, unc_straight = straight_reference(straight; compute = COMPUTE_REFERENCES)
 k045 = [findfirst(==(θ), THETAS) for θ in (0.0, 45.0)]
 @printf("vFPSS-S (40 pixels) against FMMAX (401 terms), 19 angles: max |ΔT| = %.1e\n",
         jones_error(rotation.T, jones(ref401)))
@@ -186,7 +191,7 @@ scallop_runs = cached("pillars_scalloped", (30, 40, 60)) do
             res = solve_angles(scalloped, pillar_numerics(scalloped; Nx), [0.0]; device,
                                ntasks)) for Nx in (30, 40, 60)]
 end
-T_scallop, unc_scallop = paper_reference("scalloped_0")
+T_scallop, unc_scallop = scalloped_reference(scalloped; compute = COMPUTE_REFERENCES)
 points = vcat([(; code = "FMMAX, 401 terms", label = "L = $L", time = only(f["t_solve"]),
                 error = jones_error(jones(f), T_scallop)) for (L, f) in fmmax_scallop],
               [(; code = "vFPSS-S", label = "$Nx px", time = s.res.wall,
