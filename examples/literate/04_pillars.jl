@@ -226,6 +226,36 @@ jones_table(vcat(["reference of the paper" => T_scallop[1, :, :]],
                   for (L, f) in fmmax_scallop],
                  ["vFPSS-S, $Nx pixels" => s.res.T[1, :, :] for (Nx, s) in scallop_runs]))
 
+# ### The scalloped pillar as it rotates
+#
+# The mask of the scalloped pillar, 160 × 340 nm, was chosen in the paper so that its
+# response stays close to that of the straight pillar of 150 × 300 nm, as a fabricated
+# pillar would approximate a designed one. The figure compares the two pillars as they
+# rotate, both computed by vFPSS-S with 40 pixels per side over the 19 angles; a scan of
+# FMMAX over 19 angles would take several minutes for the scalloped pillar, whose
+# agreement with vFPSS-S is checked above at θ = 0. The phases are taken relative to that
+# of Txx at θ = 0 for each pillar, since the propagation phases through the two pillars
+# differ.
+
+num_scallop_rot = pillar_numerics(scalloped; Nx = 40)
+scallop_rotation = cached("pillars_scalloped_rotation", (num_scallop_rot, THETAS)) do
+    solve_angles(scalloped, num_scallop_rot, deg2rad.(THETAS); device, ntasks)
+end
+pillars_rotation_figure(rotation, scallop_rotation)
+
+# In the runs of the paper, the transmitted power |Txx|² at θ = 0 is 0.947 for the
+# straight pillar and 0.971 for the scalloped one, and the retardance arg(Txx/Tyy) is
+# 0.506π and 0.479π. At 45°, the power converted to the cross polarization is 0.495 and
+# 0.457. Once their propagation phases are aligned, the two Jones matrices differ by
+# about 5×10⁻² at θ = 0 and 3×10⁻² at 45°.
+
+common_phase(T, T0) = T .* cis(-angle(tr(T[1, :, :]) / tr(T0[1, :, :])))
+aligned = common_phase(scallop_rotation.T, rotation.T)
+@printf("scalloped against straight, common phase removed: max |ΔT| = %.1e\n",
+        jones_error(aligned, rotation.T))
+jones_table(["straight, θ = 0" => rotation.T[1, :, :],
+             "scalloped, θ = 0" => scallop_rotation.T[1, :, :]])
+
 # ## FDTDX on the straight pillar
 #
 # Notebook 05 compares FPSS with FDTDX on supercells of 100 pillars, where no modal method

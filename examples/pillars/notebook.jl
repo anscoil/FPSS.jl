@@ -159,6 +159,35 @@ function rotation_figure(res, ref; label_ref = "FMMAX", label = "vFPSS-S")
     fig
 end
 
+"""
+The two pillars as they rotate, computed by vFPSS-S: |Txx|² and |Tyx|² (input along x),
+and the phases of Txx and Tyx relative to that of Txx at θ = 0 of the same pillar, which
+removes the propagation phase through each pillar. Lines: straight; markers: scalloped.
+"""
+function pillars_rotation_figure(straight_res, scalloped_res)
+    fig = Figure(size = (1400, 520))
+    ax1 = Axis(fig[1, 1]; xlabel = "θ (degrees)", ylabel = "power",
+               title = "transmitted power, input along x")
+    ax2 = Axis(fig[1, 2]; xlabel = "θ (degrees)", ylabel = "phase (turns)",
+               title = "phase relative to Txx at θ = 0")
+    for ((i, j), name, c) in (((1, 1), "xx", COLORS[1]), ((2, 1), "yx", COLORS[2]))
+        for (res, label, scatter) in ((straight_res, "straight", false),
+                                      (scalloped_res, "scalloped", true))
+            deg = rad2deg.(res.thetas)
+            t = res.T[:, i, j]
+            draw! = scatter ? scatter! : lines!
+            style = scatter ? (; markersize = 10) : (; linewidth = 2)
+            draw!(ax1, deg, abs2.(t); color = c, label = "|T$name|², $label", style...)
+            keep = abs2.(t) .> 1e-3
+            φ = unwrap(angle.(t[keep] ./ res.T[1, 1, 1])) ./ 2π
+            draw!(ax2, deg[keep], φ; color = c, label = "arg T$name, $label", style...)
+        end
+    end
+    axislegend(ax1; position = :rc)
+    axislegend(ax2; position = :rc)
+    fig
+end
+
 """Phases unwrapped along a sequence."""
 function unwrap(φ)
     out = copy(φ)
