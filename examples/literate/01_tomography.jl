@@ -123,7 +123,7 @@ compute(id; force::Bool = false) = (COMPUTED[id] = compute_case(id; force))
 
 function compute_case(id; force::Bool = false)
     c = case_settings(id)
-    key = JSON.json((; id, spec = CASES[id], format = 4))
+    key = JSON.json((; id, spec = CASES[id], format = 5))
     path = joinpath(DATA, "tomography_$id.jls")
     if !force && isfile(path) && isfile(path * ".json") && read(path * ".json", String) == key
         stored = try
@@ -142,7 +142,7 @@ function compute_case(id; force::Bool = false)
                         (; phantom = c.ph.name, c.W, c.N, tilt = 0, mirror_gap = c.gap);
                         output = "tomo_mstm_$tag.npz")
     ε = voxelize(c.ph, c.W, c.N, c.num)
-    warm_up(c.ph, c.W, c.num; c.models)
+    warm_up(c.ph, c.W, c.N, c.num, ε; c.models)
     res = run_models(c.ph, c.W, c.N, c.num, ε; c.models)
     stored = (; ref, res, n_xz = sqrt.(ε[:, c.N ÷ 2 + 1, :]))
     mkpath(DATA)

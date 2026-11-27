@@ -440,13 +440,19 @@ function run_models(ph, W, N, num, ε; models, verbose::Bool = true)
 end
 
 """
-Run each model once on a coarse grid of the same window (32 × 32 pixels, a few
-iterations), so that the compilation is not counted in the times of the real run.
+Run each model before the timed runs, so that their times are those of the solutions:
+once on a coarse grid of the same window (32 × 32 pixels, a few iterations), which
+compiles the code, then, for the models of a few round trips at most (cheap: the forward
+models and S1), once on the grid of the run, which also takes the costs of the first
+call at a size out of their times (FFT plans made on the fly, first allocations on the
+GPU), costs of the order of their own time. The iterative models (S, SN, sS, sSN), whose
+times are seconds, run only on the coarse grid.
 """
-function warm_up(ph, W, num; models)
-    N = 32
+function warm_up(ph, W, N, num, ε; models)
     small = merge(num, (; itmax = 3, neumann_itmax = 2))
-    run_models(ph, W, N, small, voxelize(ph, W, N, small); models, verbose = false)
+    run_models(ph, W, 32, small, voxelize(ph, W, 32, small); models, verbose = false)
+    cheap = filter(in((:BPM, :BPMt, :T0, :S0, :S1)), models)
+    isempty(cheap) || run_models(ph, W, N, num, ε; models = cheap, verbose = false)
     nothing
 end
 
