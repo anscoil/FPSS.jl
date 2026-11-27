@@ -3,9 +3,10 @@
 # This notebook studies the resonant grating of the paper. Its lines, of index 3.8 (close
 # to that of silicon), are 0.1 µm thick and fill 85 % of a period of 0.9 µm; they stand on
 # a glass substrate of index 1.5 and are illuminated from the air at normal incidence. The
-# thin layer of high index guides light. At some wavelengths, a diffraction order of the
-# grating excites a guided mode, which leaks back into the order 0, and the reflectance
-# shows sharp asymmetric peaks, known as Fano resonances. The structure is a demanding
+# thin layer of high index is a waveguide. At some wavelengths, a diffraction order of the
+# grating couples to one of its guided modes, which leaks back into the order 0: these
+# guided-mode resonances appear in the reflectance as sharp asymmetric peaks, of Fano
+# shape. The structure is a demanding
 # test of the vectorial split step, for three reasons: the contrast is strong (ε goes from
 # 1 to 14.4), the walls are vertical, and in TM polarization the electric field crosses
 # them.
@@ -130,17 +131,19 @@ peaks = peak_table(ref_zoom, zoom, :TE)
 # incident and reflected waves form a standing wave along z; below it, the transmitted
 # wave is nearly uniform.
 #
-# The second map is at the TE resonance found above. At this wavelength, longer than
-# Λ·n3 = 1.35 µm, all the orders except the order 0 are evanescent on both sides. The
+# The second map is at the TE resonance found above. This wavelength is longer than the
+# Rayleigh wavelength of the substrate, Λ·n3 = 1.35 µm, so that all the orders except the
+# order 0 are evanescent on both sides. The
 # orders +1 and −1 form a standing wave of period Λ/2 along x, which stays close to the
 # layer: it is the guided mode.
 #
-# The third map is at the TE resonance near 1.09 µm. This wavelength is shorter than
-# Λ·n3, so that the orders ±1 propagate in the substrate, at about 54°, and carry light
-# away from the grating on that side.
+# The third map is at the TE resonance near 1.09 µm. This wavelength is shorter than the
+# Rayleigh wavelength of the substrate, so that the orders ±1 propagate in it, at about
+# 54°, and carry light away from the grating on that side.
 #
-# The last map is at the TM resonance near 0.80 µm, shorter than Λ·n1 = 0.9 µm: the orders
-# ±1 propagate on both sides, at about 62° in the air.
+# The last map is at the TM resonance near 0.80 µm, shorter than the Rayleigh wavelength
+# of the air, Λ·n1 = 0.9 µm: the orders ±1 propagate on both sides, at about 62° in the
+# air.
 
 near = cached("near_field", (λ_res, G)) do
     [solve_grating(λ, :vectorial, pol, G; fields = true)
@@ -322,24 +325,27 @@ end
 # ## Walls that cut pixels
 #
 # On the grids used so far, the walls of the groove fall exactly on pixel edges. In
-# general, a wall crosses a pixel, which then contains both materials and must be given
-# a single permittivity. To study this case, the grating is shifted by 0.3 pixel, and the
+# general, a wall crosses a pixel, which then contains both materials and must be given an
+# effective permittivity. To study this case, the grating is shifted by 0.3 pixel, and the
 # grids have 24, 44 and 84 pixels per period, so that the groove covers 3.6, 6.6 and 12.6
-# pixels and both of its walls cross pixels. Three ways of filling these pixels are
-# compared:
+# pixels and both of its walls cross pixels. Three choices of the effective permittivity
+# are compared:
 #
-# - the staircase gives each pixel the material at its center, so that the walls move by
-#   whole pixels;
-# - the isotropic smoothing gives each pixel the mean ⟨ε⟩ over its area;
-# - Kottke's anisotropic smoothing gives each pixel a tensor: the mean ⟨ε⟩ for the field
-#   components along the wall (Ey and Ez here), and the harmonic mean ⟨1/ε⟩⁻¹ for the
-#   component across it (Ex). It averages the quantities that are continuous at the wall,
-#   the tangential electric field and the normal displacement.
+# - the staircase gives each pixel the permittivity of the material at its center, so
+#   that the walls move by whole pixels;
+# - the isotropic subpixel smoothing gives each pixel the arithmetic mean ⟨ε⟩ of the
+#   permittivity over its area;
+# - Kottke's anisotropic subpixel smoothing gives each pixel the effective permittivity
+#   tensor of a laminate of the two materials parallel to the wall: the arithmetic mean
+#   ⟨ε⟩ for the field components along the wall (Ey and Ez here), and the harmonic mean
+#   ⟨1/ε⟩⁻¹ for the component normal to it (Ex). These are the effective permittivities of
+#   a stratified medium, for which the tangential electric field and the normal
+#   displacement are continuous.
 #
-# Only the TM polarization is computed. In TE, the field is along the walls, and the
-# isotropic and anisotropic smoothings are the same. The left panel shows the
-# permittivity of the pixels over one period with 24 pixels; for Kottke's tensor it shows
-# εxx, its other components being equal to ⟨ε⟩.
+# Only the TM polarization is computed. In TE, the field is along the walls, and both
+# smoothings give it the same permittivity ⟨ε⟩. The left panel shows the permittivity of
+# the pixels over one period with 24 pixels; for Kottke's tensor it shows the component
+# εxx, the others being equal to ⟨ε⟩.
 
 const NX_CUT = [24, 44, 84]
 cut = cached("smoothing", (LAMS_CONV, NX_CUT)) do
@@ -351,10 +357,10 @@ smooth_table = smoothing_table(ref80, cut, conv);
 # In the runs of the paper, the staircase gives RMS errors of 1.1×10⁻², 6.1×10⁻³ and
 # 3.4×10⁻³ for 24, 44 and 84 pixels: it converges only to first order, and is 3 to 15
 # times worse than walls on pixel edges. The isotropic smoothing is worse still, with
-# 3.0×10⁻², 1.6×10⁻² and 8.6×10⁻³, because averaging ε across a wall is wrong for the
-# field normal to it. Kottke's tensor gives 1.5×10⁻³, 4.4×10⁻⁴ and 1.7×10⁻⁴, and recovers
-# the order of about 1.7 found for walls on pixel edges (3.3×10⁻³, 7.5×10⁻⁴ and 2.3×10⁻⁴
-# for 20, 40 and 80 pixels).
+# 3.0×10⁻², 1.6×10⁻² and 8.6×10⁻³, because the arithmetic mean is the wrong effective
+# permittivity for the field normal to a wall. Kottke's tensor gives 1.5×10⁻³, 4.4×10⁻⁴
+# and 1.7×10⁻⁴, and recovers the order of about 1.7 found for walls on pixel edges
+# (3.3×10⁻³, 7.5×10⁻⁴ and 2.3×10⁻⁴ for 20, 40 and 80 pixels).
 
 smoothing_figure(smooth_table, grid(; Nx = 24, shift = 0.3))
 
@@ -372,5 +378,5 @@ smoothing_figure(smooth_table, grid(; Nx = 24, shift = 0.3))
 # both failure cases, the true residual or the energy balance R + T reveals the problem
 # at little cost.
 #
-# When the walls cut pixels, the TM polarization needs Kottke's tensor; the isotropic mean
-# is worse than the staircase.
+# When the walls cut pixels, the TM polarization needs the anisotropic effective
+# permittivity of Kottke's smoothing; the isotropic mean is worse than the staircase.
