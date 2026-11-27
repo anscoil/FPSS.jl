@@ -156,40 +156,50 @@ run_table([("vFPSS-S, 19 angles", num_rot, rotation)])
 #
 # At θ = 0 and 45°, vFPSS-S is computed with 20, 30, 40 and 60 pixels per side (30, 20,
 # 15 and 10 nm), with Kottke's smoothing and with the staircase, which gives each pixel
-# the material at its center. The tolerance is 10⁻⁵, in single
-# precision. FMMAX is computed with 401 and 793 terms. The errors are taken against the
-# reference of the paper, whose own error, about 10⁻³, is the gray band.
+# the material at its center. The tolerance is 10⁻⁴, the setting of use, in single
+# precision: well below the error floor set by the discretization at these grids, as the
+# two angles are solved to the reference's own level with room to spare. FMMAX is
+# computed with 401 and 793 terms. The errors are taken against the reference of the
+# paper, whose own error, about 10⁻³, is the gray band.
 
 const ANGLES = [0.0, 45.0]
+const RTOL_CONVERGENCE = 1e-4
 const GRIDS = [(Nx, smoothing) for smoothing in (:kottke, :staircase)
                for Nx in (20, 30, 40, 60)]
 fmmax_runs = Dict(n => fmmax_pillar(straight, ANGLES, n) for n in (400, 800));
 
 #-
 
-convergence = cached("pillars_convergence", (GRIDS, ANGLES, :warm)) do
+convergence = cached("pillars_convergence", (GRIDS, ANGLES, RTOL_CONVERGENCE, :warm)) do
     warm_up(straight; device)
     map(GRIDS) do (Nx, smoothing)
-        num = pillar_numerics(straight; Nx, smoothing, rtol = 1e-5)
+        num = pillar_numerics(straight; Nx, smoothing, rtol = RTOL_CONVERGENCE)
         (; Nx, smoothing, num,
          res = solve_angles(straight, num, deg2rad.(ANGLES); device, ntasks))
     end
 end
-rows = [(; c.Nx, c.smoothing, error = jones_error(c.res.T, T_paper)) for c in convergence]
+rows = [(; c.Nx, c.smoothing,
+          error0 = jones_error(c.res.T[1:1, :, :], T_paper[1:1, :, :]),
+          error45 = jones_error(c.res.T[2:2, :, :], T_paper[2:2, :, :]))
+        for c in convergence]
 fmmax_errors = Dict(Int(only(f["num_terms"])) => jones_error(jones(f), T_paper)
                     for f in values(fmmax_runs))
 convergence_figure(rows, fmmax_errors, unc_straight)
 
-# With Kottke's smoothing, the runs of the paper give errors of 1.3×10⁻¹, 6.8×10⁻², 1.5×10⁻²
-# and 1.2×10⁻² for 20, 30, 40 and 60 pixels. The decrease is irregular on coarse grids,
-# since the position of the rotating wall relative to the pixels changes with the angle;
-# the paper reaches 3.9×10⁻³ with 80 pixels and 2.1×10⁻³ with 120, close to the
-# uncertainty of the reference. FMMAX gives 9.3×10⁻³ with 401 terms and 2.3×10⁻³ with 793.
+# With Kottke's smoothing, the runs of the paper give, at θ = 0 and 45° respectively,
+# errors of 1.3×10⁻¹ and 6.4×10⁻², 6.8×10⁻² and 2.8×10⁻², 1.4×10⁻² and 1.5×10⁻², 1.2×10⁻²
+# and 6.7×10⁻³ for 20, 30, 40 and 60 pixels. At θ = 0, the semi-axes of the ellipse (75 and
+# 150 nm) fall on a whole number of pixels at 40 per side (15 nm pixels: 5 and 10), an
+# alignment that cancels part of the cut-pixel error; it is absent at 60 pixels (10 nm: 7.5
+# and 15), where the error at this angle barely moves. At 45°, no alignment of this kind
+# is privileged at any grid, and the error decreases smoothly instead. The paper reaches
+# 3.9×10⁻³ with 80 pixels and 2.1×10⁻³ with 120, close to the uncertainty of the
+# reference. FMMAX gives 9.3×10⁻³ with 401 terms and 2.3×10⁻³ with 793.
 #
-# The staircase does not converge: its errors are 6.5×10⁻¹, 9.1×10⁻¹, 2.5×10⁻¹ and
-# 2.6×10⁻¹ with 20, 30, 40 and 60 pixels. A wall that moves by whole pixels as the pillar
-# turns cannot represent the singular field at the wall, and the effective permittivity
-# of the cut pixels is indispensable at this contrast.
+# The staircase does not converge: its errors (the larger of the two angles) are 6.5×10⁻¹,
+# 9.1×10⁻¹, 2.5×10⁻¹ and 2.6×10⁻¹ with 20, 30, 40 and 60 pixels. A wall that moves by whole
+# pixels as the pillar turns cannot represent the singular field at the wall, and the
+# effective permittivity of the cut pixels is indispensable at this contrast.
 
 run_table([("vFPSS-S, $(c.Nx) px, $(c.smoothing)", c.num, c.res) for c in convergence])
 
@@ -202,7 +212,8 @@ run_table([("vFPSS-S, $(c.Nx) px, $(c.smoothing)", c.num, c.res) for c in conver
 cost_figure(vcat([(; code = "FMMAX", label = "$(Int(only(f["num_terms"]))) terms",
                    time = only(f["t_solve"]), error = jones_error(jones(f), T_paper))
                   for f in values(fmmax_runs)],
-                 [(; code = "vFPSS-S", label = "$(c.Nx) px", time = c.res.wall, r.error)
+                 [(; code = "vFPSS-S", label = "$(c.Nx) px", time = c.res.wall,
+                   error = max(r.error0, r.error45))
                   for (c, r) in zip(convergence, rows) if c.smoothing === :kottke]),
             unc_straight; title = "straight pillar, θ = 0 and 45°, both on the CPU")
 
@@ -331,7 +342,8 @@ if RUN_FDTDX
                                    "FDTDX, its own smoothing", pixel = pixel(Nx),
                           error = jones_error(jones(f), T_paper))
                          for ((Nx, eps), f) in fdtdx_runs],
-                        [(; code = "vFPSS-S", pixel = pixel(c.Nx), error = r.error)
+                        [(; code = "vFPSS-S", pixel = pixel(c.Nx),
+                          error = max(r.error0, r.error45))
                          for (c, r) in zip(convergence, rows) if c.smoothing === :kottke])
     fdtdx_figure(fdtdx_points, unc_straight)
 end

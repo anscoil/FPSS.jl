@@ -235,8 +235,10 @@ end
 
 """
 Error of FPSS against the reference of the paper as a function of the pixels per cell,
-with Kottke's smoothing and with the staircase; horizontal lines: errors of FMMAX with
-the term counts of `fmmax_errors`; gray band: estimated error of the reference itself.
+with Kottke's smoothing (θ = 0 and θ = 45° shown separately, since they do not converge
+alike, see the text) and with the staircase (the larger of the two angles, which never
+converges either way); horizontal lines: errors of FMMAX with the term counts of
+`fmmax_errors`; gray band: estimated error of the reference itself.
 """
 function convergence_figure(rows, fmmax_errors, uncertainty)
     fig = Figure(size = (900, 560))
@@ -245,12 +247,16 @@ function convergence_figure(rows, fmmax_errors, uncertainty)
               title = "straight pillar, θ = 0 and 45°")
     band!(ax, [15.0, 80.0], [1e-5, 1e-5], [uncertainty, uncertainty]; color = (:gray, 0.2),
           label = "error of the reference itself")
-    for (k, (sm, label)) in enumerate(((:kottke, "vFPSS-S, Kottke"),
-                                       (:staircase, "vFPSS-S, staircase")))
-        s = sort(filter(r -> r.smoothing === sm, rows); by = r -> r.Nx)
-        scatterlines!(ax, Float64[r.Nx for r in s], Float64[r.error for r in s];
-                      color = COLORS[k], markersize = 12, label)
-    end
+    kottke = sort(filter(r -> r.smoothing === :kottke, rows); by = r -> r.Nx)
+    scatterlines!(ax, Float64[r.Nx for r in kottke], Float64[r.error0 for r in kottke];
+                  color = COLORS[1], markersize = 12, label = "vFPSS-S, Kottke, θ = 0")
+    scatterlines!(ax, Float64[r.Nx for r in kottke], Float64[r.error45 for r in kottke];
+                  color = COLORS[1], markersize = 12, marker = :utriangle,
+                  linestyle = :dash, label = "vFPSS-S, Kottke, θ = 45°")
+    staircase = sort(filter(r -> r.smoothing === :staircase, rows); by = r -> r.Nx)
+    scatterlines!(ax, Float64[r.Nx for r in staircase],
+                  Float64[max(r.error0, r.error45) for r in staircase];
+                  color = COLORS[2], markersize = 12, label = "vFPSS-S, staircase")
     for (k, (n, e)) in enumerate(sort(collect(fmmax_errors)))
         hlines!(ax, [e]; color = COLORS[k + 2], linestyle = :dash,
                 label = "FMMAX, $n terms")
