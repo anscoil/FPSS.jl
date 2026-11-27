@@ -40,6 +40,32 @@ function paper_reference(keys...)
 end
 
 """
+    store_reference!(key, T; comment = nothing)
+
+Store the Jones matrix T[out, in] under `key` at the end of the table [reference] of
+pillars.toml, in the format of the other entries (column by column, [re, im]), preceded
+by the line of `comment` if given, and in PILLARS for the current session. The rest of
+the file, comments included, is kept as it is.
+"""
+function store_reference!(key, T; comment = nothing)
+    path = joinpath(@__DIR__, "pillars.toml")
+    lines = readlines(path)
+    head = findfirst(l -> strip(l) == "[reference]", lines)
+    stop = something(findnext(l -> startswith(strip(l), "["), lines, head + 1),
+                     length(lines) + 1)
+    while stop - 1 > head && isempty(strip(lines[stop - 1]))
+        stop -= 1
+    end
+    entry = [[real(T[o, i]), imag(T[o, i])] for i in 1:2 for o in 1:2]
+    added = isnothing(comment) ? String[] : ["# " * comment]
+    push!(added, "$key = [" * join((@sprintf("[%.10f, %.10f]", e...) for e in entry), ", ") *
+                 "]")
+    write(path, join(vcat(lines[1:stop - 1], added, lines[stop:end]), '\n') * '\n')
+    PILLARS["reference"][key] = entry
+    println("pillars.toml: $key stored")
+end
+
+"""
 Indentation of the sidewall at height z (µm): circular arcs of sagitta depth between
 cusps at offset + k·period (Bosch scallops).
 """

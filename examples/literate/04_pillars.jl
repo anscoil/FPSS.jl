@@ -20,10 +20,11 @@
 # their number because of the cusps of the profile. Converged references are expensive:
 # the paper uses 1605 Fourier terms for the straight pillar (31 min for 19 angles), and
 # 793 terms with 96 layers, corrected by an extrapolation in the number of layers, for the
-# scalloped one. The notebook does not recompute them by default: the three Jones
-# matrices that it needs, at θ = 0 and 45° for the straight pillar and at θ = 0 for the
-# scalloped one, are stored in `pillars/pillars.toml`, and the errors below are measured
-# against them.
+# scalloped one. The notebook does not recompute them by default: the Jones matrices that
+# it needs, at θ = 0 and 45° for both pillars, are stored in `pillars/pillars.toml`, and
+# the errors below are measured against them. A reference missing from the file is
+# computed by FMMAX on the first run, with a warning (about 17 min per angle of the
+# scalloped pillar), and added to the file, which later runs read.
 #
 # A reference is itself an approximation, and its own error, which we call its
 # uncertainty, is estimated from its convergence. For the straight pillar, 1605 and 3209
@@ -233,7 +234,8 @@ cost_figure(vcat([(; code = "FMMAX", label = "$(Int(only(f["num_terms"]))) terms
 # the pixel, for reasons tied to the alignment of the ellipse with the grid rather than to
 # the profile, and this scalloped profile is just as elliptical (160 × 340 nm against
 # 150 × 300 nm). The table below checks whether the same stall appears here; the cost
-# figure below it still compares the codes at θ = 0 only, as before.
+# figure below it still compares the codes at θ = 0 only, as before. The reference at 45°
+# is computed by the method of the paper used at θ = 0.
 
 const LAYERS = [24, 48, 96]
 fmmax_scallop = [L => fmmax_pillar(scalloped, ANGLES, 400; layers = L, batch = 1)

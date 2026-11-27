@@ -120,19 +120,45 @@ function straight_reference(p; compute::Bool = false)
 end
 
 """
+FMMAX reference of the scalloped pillar at the angles `thetas` (degrees), T[k, out, in]:
+793 terms and 96 layers, corrected to L → ∞ by the Richardson extrapolation (second
+order) of the 401-term results with 96 and 192 layers, as in the paper (about 17 min per
+angle on 6 cores).
+"""
+function scalloped_fmmax_reference(p, thetas)
+    run(n, L) = jones(fmmax_pillar(p, thetas, n; layers = L, batch = 1))
+    T96, T192 = run(400, 96), run(400, 192)
+    run(800, 96) .+ (4 .* T192 .- T96) ./ 3 .- T96
+end
+
+"""
     scalloped_reference(p; compute = false)
 
-Reference of the scalloped pillar at θ = 0 and 45°, T[k, out, in], and its uncertainty:
-the values of pillars.toml, or, with compute = true, FMMAX with 793 terms and 96 layers
-corrected to L → ∞ by the Richardson extrapolation (second order) of the 401-term results
-with 96 and 192 layers, as in the paper (about twenty minutes on 6 cores for both angles).
+Reference of the scalloped pillar at θ = 0 and 45°, T[k, out, in], and its uncertainty,
+read from pillars.toml. An angle missing from the file is computed first by
+`scalloped_fmmax_reference`, with a warning, and stored in the file, so that later runs
+read it. With compute = true, both angles are computed again and compared with the
+stored values, which are kept.
 """
 function scalloped_reference(p; compute::Bool = false)
-    T, uncertainty = paper_reference("scalloped_0", "scalloped_45")
+    thetas = [0.0, 45.0]
+    keys = ["scalloped_$(round(Int, θ))" for θ in thetas]
+    absent = [θ for (θ, key) in zip(thetas, keys) if !haskey(PILLARS["reference"], key)]
+    if !isempty(absent)
+        @warn "pillars.toml has no reference of the scalloped pillar at θ = " *
+              join(round.(Int, absent), " and ") * "°: FMMAX computes it, about " *
+              "$(17 * length(absent)) min on 6 cores, and stores it in pillars.toml."
+        T_absent = scalloped_fmmax_reference(p, absent)
+        for (k, θ) in enumerate(absent)
+            store_reference!("scalloped_$(round(Int, θ))", T_absent[k, :, :];
+                             comment = "Scalloped pillar at θ = $(round(Int, θ))°, same " *
+                                       "method, computed by scalloped_reference " *
+                                       "(pillars/notebook.jl).")
+        end
+    end
+    T, uncertainty = paper_reference(keys...)
     compute || return T, uncertainty
-    run(n, L) = jones(fmmax_pillar(p, [0.0, 45.0], n; layers = L, batch = 1))
-    T96, T192 = run(400, 96), run(400, 192)
-    T_new = run(800, 96) .+ (4 .* T192 .- T96) ./ 3 .- T96
+    T_new = scalloped_fmmax_reference(p, thetas)
     @printf("FMMAX, 793 terms, 96 layers, extrapolated: max |ΔT| = %.1e\n",
             jones_error(T_new, T))
     T_new, uncertainty
