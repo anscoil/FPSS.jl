@@ -23,7 +23,18 @@
 # scalloped one. The notebook does not recompute them by default: the three Jones
 # matrices that it needs, at θ = 0 and 45° for the straight pillar and at θ = 0 for the
 # scalloped one, are stored in `pillars/pillars.toml`, and the errors below are measured
-# against them. With COMPUTE_REFERENCES = true below, the notebook computes them again
+# against them.
+#
+# A reference is itself an approximation, and its own error, which we call its
+# uncertainty, is estimated from its convergence. For the straight pillar, 1605 and 3209
+# terms differ by 1.1×10⁻³, so that the reference with 1605 terms is within about 10⁻³ of
+# the exact solution. For the scalloped pillar, going from 401 to 793 terms changes the
+# result by about 5×10⁻³, and the extrapolation in the number of layers carries a
+# similar uncertainty: about 5×10⁻³. An error of FPSS or FDTDX smaller than this cannot be
+# measured against the reference, which only tells that the two agree to within its own
+# error. The figures show this level as a gray band.
+#
+# With COMPUTE_REFERENCES = true below, the notebook computes them again
 # with FMMAX (about a quarter of an hour on 6 cores) and prints their difference with the
 # stored values. FMMAX also runs in the notebook with fewer terms, as a code compared
 # with FPSS. FDTDX, a finite-difference time-domain solver,
@@ -72,11 +83,13 @@ println("$(Threads.nthreads()) Julia threads, FPSS on $FPSS_DEVICE, FDTDX ",
 
 # ## The two pillars
 #
-# The cross-sections show the effective permittivity εyy that Kottke's smoothing gives to
-# each pixel, on a grid of 60 pixels: the pixels crossed by the wall take intermediate
-# values. The scalloped pillar is shown at its narrowest, in the middle of a scallop. The
-# right panel shows the half-widths of both pillars along their two axes as functions of
-# the height; the scallops of 30 nm are about one and a half pixels of 20 nm deep.
+# The figure shows the pillars as FPSS sees them, through the effective permittivity εyy
+# that Kottke's smoothing gives to each pixel, on a grid of 60 pixels per side: the pixels
+# crossed by the wall take intermediate values. The two left panels are cross-sections at
+# θ = 0, the scalloped pillar at its narrowest, in the middle of a scallop. The two right
+# panels are sections in the plane xz through the center of the pillars, slice by slice,
+# with the substrate below z = 0 and the air above the pillar; the scallops of 30 nm are
+# one and a half pixels of 20 nm deep.
 
 straight, scalloped = pillar(:straight), pillar(:scalloped)
 structure_figure(straight, scalloped)
@@ -131,7 +144,7 @@ run_table([("vFPSS-S, 19 angles", num_rot, rotation)])
 # 15 and 10 nm), with Kottke's smoothing, and with 20 and 40 pixels with the staircase,
 # which gives each pixel the material at its center. The tolerance is 10⁻⁵, in single
 # precision. FMMAX is computed with 401 and 793 terms. The errors are taken against the
-# reference of the paper, whose own uncertainty, about 10⁻³, is the gray band.
+# reference of the paper, whose own error, about 10⁻³, is the gray band.
 
 const ANGLES = [0.0, 45.0]
 const GRIDS = [(20, :kottke), (30, :kottke), (40, :kottke), (60, :kottke),

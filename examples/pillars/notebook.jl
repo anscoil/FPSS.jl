@@ -78,35 +78,52 @@ end
 # ---------------------------------------------------------------------------------------
 
 """
-The two pillars: cross-sections at θ = 0 (effective permittivity εyy of Kottke's
-smoothing, 60 pixels) and their profiles along z (half-widths along the two axes).
+Effective permittivity εyy (Kottke's smoothing, Nx pixels per side) of the pillar p at
+θ = 0 on the plane y = a/2 (mean of the two middle rows of pixels), slice by slice over
+nz slices, with `margin` µm of substrate below and of air above: x, z and the map.
 """
-function structure_figure(straight, scalloped)
-    fig = Figure(size = (1400, 430))
-    num = pillar_numerics(straight; Nx = 60, nz = 1)
-    x = ((1:(num.Nx)) .- 0.5) .* (straight.a / num.Nx)
-    for (col, (p, title)) in enumerate(((straight, "straight pillar, θ = 0"),
-                                        (scalloped, "scalloped pillar at its narrowest")))
+function xz_section(p, Nx, nz; margin = 0.12)
+    num = pillar_numerics(p; Nx, nz)
+    ε = pillar_eps(p, num, 0.0)
+    mid = (Nx ÷ 2, Nx ÷ 2 + 1)
+    cut = [(ε[i, mid[1], k].yy + ε[i, mid[2], k].yy) / 2 for i in 1:Nx, k in 1:nz]
+    dz = p.h / nz
+    nm = round(Int, margin / dz)
+    map = hcat(fill(p.n_sub^2, Nx, nm), cut, fill(p.n_air^2, Nx, nm))
+    x = ((1:Nx) .- 0.5) .* (p.a / Nx)
+    z = ((1:(nz + 2nm)) .- nm .- 0.5) .* dz
+    x, z, map
+end
+
+"""
+The two pillars as FPSS sees them, effective permittivity εyy of Kottke's smoothing with
+60 pixels per side: cross-sections at θ = 0 (the scalloped pillar at its narrowest, in the
+middle of a scallop) and sections in the plane xz through the center of the pillar, with
+the substrate below and the air above.
+"""
+function structure_figure(straight, scalloped; Nx = 60, nz = 144)
+    fig = Figure(size = (1400, 560))
+    num = pillar_numerics(straight; Nx, nz = 1)
+    x = ((1:Nx) .- 0.5) .* (straight.a / Nx)
+    crange = (1, straight.n_post^2)
+    local hm
+    for (col, (p, title)) in enumerate(((straight, "straight, top view"),
+                                        (scalloped, "scalloped, top view (narrowest)")))
         δ = isnothing(p.scallop) ? 0.0 : 2p.scallop.depth
         ε = [e.yy for e in pillar_section(p, num, 0.0, δ)]
         ax = Axis(fig[1, col]; xlabel = "x (µm)", ylabel = "y (µm)", title,
                   aspect = DataAspect())
-        hm = heatmap!(ax, x, x, ε; colormap = :Blues, colorrange = (1, p.n_post^2))
-        col == 2 && Colorbar(fig[1, 3], hm; label = "εyy (effective)")
+        hm = heatmap!(ax, x, x, ε; colormap = :Blues, colorrange = crange)
     end
-    ax = Axis(fig[1, 4]; xlabel = "half-width (µm)", ylabel = "z (µm)",
-              title = "profiles (substrate at z = 0)")
-    z = range(0, scalloped.h; length = 721)
-    for (p, style, label) in ((straight, :dash, "straight"),
-                              (scalloped, :solid, "scalloped"))
-        for (D, c, axis) in ((p.Dx, COLORS[1], "x"), (p.Dy, COLORS[2], "y"))
-            lines!(ax, [(D - shrink(p, zk)) / 2 for zk in z], z; color = c,
-                   linestyle = style, label = "$label, along $axis")
-        end
+    for (col, (p, title)) in enumerate(((straight, "straight, plane xz"),
+                                        (scalloped, "scalloped, plane xz")))
+        xs, zs, map = xz_section(p, Nx, nz)
+        ax = Axis(fig[1, col + 2]; xlabel = "x (µm)", ylabel = "z (µm)", title,
+                  aspect = DataAspect())
+        heatmap!(ax, xs, zs, map; colormap = :Blues, colorrange = crange)
+        hlines!(ax, [0.0]; color = :gray40, linewidth = 0.8)
     end
-    xlims!(ax, 0, 0.2)
-    Legend(fig[1, 5], ax; framevisible = false)
-    colsize!(fig.layout, 4, Relative(0.2))
+    Colorbar(fig[1, 5], hm; label = "εyy (effective)")
     fig
 end
 
@@ -153,7 +170,7 @@ end
 """
 Error of FPSS against the reference of the paper as a function of the pixels per cell,
 with Kottke's smoothing and with the staircase; horizontal lines: errors of FMMAX with
-the term counts of `fmmax_errors`; gray band: uncertainty of the reference.
+the term counts of `fmmax_errors`; gray band: estimated error of the reference itself.
 """
 function convergence_figure(rows, fmmax_errors, uncertainty)
     fig = Figure(size = (900, 560))
@@ -161,7 +178,7 @@ function convergence_figure(rows, fmmax_errors, uncertainty)
               xscale = log10, yscale = log10, xticks = sort(unique(r.Nx for r in rows)),
               title = "straight pillar, θ = 0 and 45°")
     band!(ax, [15.0, 80.0], [1e-4, 1e-4], [uncertainty, uncertainty]; color = (:gray, 0.2),
-          label = "uncertainty of the reference")
+          label = "error of the reference itself")
     for (k, (sm, label)) in enumerate(((:kottke, "vFPSS-S, Kottke"),
                                        (:staircase, "vFPSS-S, staircase")))
         s = sort(filter(r -> r.smoothing === sm, rows); by = r -> r.Nx)
@@ -180,7 +197,8 @@ end
 
 """
 Error against time for the scalloped pillar at θ = 0: FMMAX with the layers of its
-staircase, FPSS with its pixels per cell; gray band: uncertainty of the reference.
+staircase, FPSS with its pixels per cell; gray band: estimated error of the reference
+itself.
 """
 function cost_figure(points, uncertainty; title = "scalloped pillar, θ = 0")
     fig = Figure(size = (900, 540))
@@ -189,7 +207,7 @@ function cost_figure(points, uncertainty; title = "scalloped pillar, θ = 0")
     tmin = minimum(q.time for q in points) / 2
     tmax = maximum(q.time for q in points) * 2
     band!(ax, [tmin, tmax], [1e-4, 1e-4], [uncertainty, uncertainty];
-          color = (:gray, 0.2), label = "uncertainty of the reference")
+          color = (:gray, 0.2), label = "error of the reference itself")
     for (k, code) in enumerate(unique(q.code for q in points))
         s = sort(filter(q -> q.code == code, points); by = q -> q.time)
         scatterlines!(ax, Float64[q.time for q in s], Float64[q.error for q in s];
@@ -215,7 +233,7 @@ function fdtdx_figure(points, uncertainty)
               xscale = log10, yscale = log10, title = "straight pillar, θ = 0 and 45°",
               xreversed = true)
     band!(ax, [8.0, 32.0], [1e-4, 1e-4], [uncertainty, uncertainty];
-          color = (:gray, 0.2), label = "uncertainty of the reference")
+          color = (:gray, 0.2), label = "error of the reference itself")
     for (k, code) in enumerate(unique(q.code for q in points))
         s = sort(filter(q -> q.code == code, points); by = q -> q.pixel)
         scatterlines!(ax, Float64[q.pixel for q in s], Float64[q.error for q in s];
