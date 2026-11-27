@@ -305,11 +305,11 @@ angle_style(θ) = iszero(θ) ? (linestyle = :solid, marker = :circle) :
 """
 Error against time per angle: one color per code, a solid line for θ = 0 and a dashed
 one for θ = 45°, the points at θ = 0 labeled (terms or layers of FMMAX, pixels of FPSS);
-gray band: estimated error of the reference itself.
+gray band: estimated error of the reference itself; `legend`: position of the legend.
 """
-function cost_figure(points, uncertainty; title)
+function cost_figure(points, uncertainty; title, legend = :lb)
     fig = Figure(size = (900, 560))
-    tmax = maximum(q.time for q in points) * 1.15
+    tmax = maximum(q.time for q in points) * 1.3
     ax = Axis(fig[1, 1]; ylabel = "max |T − T_ref|", yscale = log10, title,
               xlabel = "time per angle (s), CPU, $CORES cores for each code")
     band!(ax, [0.0, tmax], [1e-5, 1e-5], [uncertainty, uncertainty];
@@ -323,14 +323,14 @@ function cost_figure(points, uncertainty; title)
                       label = "$code, $(angle_label(θ))")
         if iszero(θ)
             for q in s
-                text!(ax, q.time, q.error; text = "  " * q.label, fontsize = 13,
-                      align = (:left, :center), color = COLORS[k])
+                text!(ax, q.time, q.error; text = q.label, fontsize = 16,
+                      align = (:left, :bottom), offset = (7, 6), color = COLORS[k])
             end
         end
     end
     xlims!(ax, 0, tmax)
-    ylims!(ax, uncertainty / 5, max(1e-1, 2maximum(q.error for q in points)))
-    axislegend(ax; position = :lb)
+    ylims!(ax, uncertainty / 5, max(1e-1, 3maximum(q.error for q in points)))
+    axislegend(ax; position = legend)
     fig
 end
 

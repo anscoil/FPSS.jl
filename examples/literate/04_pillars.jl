@@ -285,7 +285,7 @@ points = vcat([(; code = "FMMAX, 401 terms", label = "L = $L", angle = ANGLES[j]
               [(; code = "vFPSS-S", label = "$Nx px", angle = ANGLES[j],
                 time = per_angle(s.res.wall), error = scallop_error(s.res.T, j))
                for (Nx, s) in scallop_runs for j in 1:2])
-cost_figure(points, unc_scallop; title = "scalloped pillar")
+cost_figure(points, unc_scallop; title = "scalloped pillar", legend = :rt)
 
 # In the runs of the paper, at θ = 0, FMMAX with 401 terms gives errors of 4.9×10⁻²,
 # 1.6×10⁻² and 8.0×10⁻³ with 24, 48 and 96 layers: its result changes by 3.2×10⁻², 1.0×10⁻²
