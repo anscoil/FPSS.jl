@@ -50,3 +50,5 @@ straight_uncertainty = 1e-3
 # Richardson extrapolation of the 401-term series (96 and 192 layers), within about 5e-3.
 scalloped_0 = [[0.7036525578, -0.6898192076], [0.0000262192, 0.0001385731], [0.0000054402, 0.0002453101], [-0.6457494248, -0.7528508509]]
 scalloped_uncertainty = 5e-3
+# Scalloped pillar at θ = 45°, same method, computed by scalloped_reference (pillars/notebook.jl).
+scalloped_45 = [[0.0320500998, -0.7210297984], [0.6745867550, 0.0337207269], [0.6745665385, 0.0339289716], [0.0320805910, -0.7207145798]]
