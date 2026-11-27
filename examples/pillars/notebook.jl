@@ -267,10 +267,10 @@ pixels of FPSS); gray band: estimated error of the reference itself.
 """
 function cost_figure(points, uncertainty; title = "scalloped pillar, θ = 0")
     fig = Figure(size = (900, 540))
-    ax = Axis(fig[1, 1]; xlabel = "time (s)", ylabel = "max |T − T_ref|",
-              xscale = log10, yscale = log10, title)
     tmin = minimum(q.time for q in points) / 2
     tmax = maximum(q.time for q in points) * 2
+    ax = Axis(fig[1, 1]; xlabel = "time (s)", ylabel = "max |T − T_ref|",
+              xscale = log10, yscale = log10, xticks = time_ticks(tmin, tmax), title)
     band!(ax, [tmin, tmax], [1e-5, 1e-5], [uncertainty, uncertainty];
           color = (:gray, 0.2), label = "error of the reference itself")
     for (k, code) in enumerate(unique(q.code for q in points))
@@ -288,6 +288,15 @@ function cost_figure(points, uncertainty; title = "scalloped pillar, θ = 0")
     fig
 end
 
+"""Tick values and plain labels (no powers of ten) for the values v of a log axis."""
+plain_ticks(v) = (v, [isinteger(x) ? string(Int(x)) : string(x) for x in v])
+
+"""Ticks 1, 2, 5, 10, 20, 50, ... between lo and hi, for a logarithmic axis of times."""
+function time_ticks(lo, hi)
+    v = [m * 10.0^e for e in floor(Int, log10(lo)):ceil(Int, log10(hi)) for m in (1, 2, 5)]
+    plain_ticks(filter(x -> lo <= x <= hi, v))
+end
+
 """
 Validation of FDTDX on the straight pillar: error against the pixel size for FDTDX
 (Kottke's tensor at the Yee positions, and its own smoothing) and for FPSS.
@@ -296,7 +305,7 @@ function fdtdx_figure(points, uncertainty)
     fig = Figure(size = (900, 540))
     ax = Axis(fig[1, 1]; xlabel = "pixel (nm)", ylabel = "max |T − T_ref|",
               xscale = log10, yscale = log10, title = "straight pillar, θ = 0 and 45°",
-              xreversed = true)
+              xreversed = true, xticks = plain_ticks(sort(unique(q.pixel for q in points))))
     band!(ax, [6.0, 32.0], [1e-5, 1e-5], [uncertainty, uncertainty];
           color = (:gray, 0.2), label = "error of the reference itself")
     for (k, code) in enumerate(unique(q.code for q in points))
