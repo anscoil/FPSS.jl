@@ -34,14 +34,19 @@
 # of the cell in the reference, a·Re(n0) = 0.9 µm, then lies 1.7 % below λ.
 #
 # **Times.** FMMAX runs on the CPU, pinned to as many logical cores as Julia has threads,
-# and FPSS solves one angle and polarization per thread (one at a time on the GPU). The
+# and FPSS solves one angle and polarization per thread, on the CPU even when the notebook
+# is run with the GPU (`--gpu`), which then serves FDTDX only. The
 # times printed here depend on the machine and on these choices, and only indicate
 # orders of magnitude; the paper compares the codes in controlled conditions. On a CPU
 # with 6 to 12 threads, the notebook takes a few minutes, mostly in FMMAX. FDTDX runs on
-# the GPU only, unless RUN_FDTDX is set to true below.
+# the GPU only (`--gpu`), unless RUN_FDTDX is set to true below.
 
 const DEVICE = Symbol(get(ENV, "FPSS_DEVICE", "cpu"))   # :gpu: FPSS_DEVICE=gpu, see make_notebooks.jl
 const RUN_FDTDX = DEVICE === :gpu    # FDTDX on the CPU takes much longer
+# FPSS stays on the CPU even with the GPU: the unit cells are small (20 to 60 pixels per
+# side), a GPU would run their solves one at a time, each limited by the launch of its
+# many small kernels, whereas the CPU runs one angle and polarization per thread
+const FPSS_DEVICE = :cpu
 
 using FPSS
 using CairoMakie
@@ -50,14 +55,15 @@ using LinearAlgebra
 include("common.jl")
 include(joinpath("pillars", "pillars.jl"))
 include(joinpath("pillars", "notebook.jl"))
-if DEVICE === :gpu
+if FPSS_DEVICE === :gpu
     using CUDA
 end
-device = DEVICE === :gpu ? CUDA.cu : identity
-ntasks = DEVICE === :gpu ? 1 : Threads.nthreads()
-FFTW.set_num_threads(DEVICE === :gpu ? Threads.nthreads() : 1)
+device = FPSS_DEVICE === :gpu ? CUDA.cu : identity
+ntasks = FPSS_DEVICE === :gpu ? 1 : Threads.nthreads()
+FFTW.set_num_threads(FPSS_DEVICE === :gpu ? Threads.nthreads() : 1)
 set_theme!(fontsize = 15, Axis = (; titlefont = :regular))
-println("$(Threads.nthreads()) Julia threads, FPSS on $DEVICE")
+println("$(Threads.nthreads()) Julia threads, FPSS on $FPSS_DEVICE, FDTDX ",
+        RUN_FDTDX ? "on the GPU" : "not run")
 
 # ## The two pillars
 #
