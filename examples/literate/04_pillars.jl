@@ -193,13 +193,13 @@ convergence_figure(rows, fmmax_errors, unc_straight)
 # other. The number of slices is not the cause: it grows with the number of pixels, and the
 # splitting error stays below that of the transverse grid.
 #
-# The staircase is far less accurate, with errors of 0.1 to 0.9, and shows no convergence on
-# these grids: its error jumps from one grid to the next as whole pixels enter or leave the
-# pillar. It should converge at first order on average as the pixels shrink, since the
-# staircase pillar differs from the true one on a band one pixel wide, but too erratically
-# to be useful. Near the wall, a staircase cannot represent the field normal to it, which is
-# singular at this contrast; the effective permittivity of the cut pixels is what makes
-# grids of a few tens of pixels accurate.
+# The staircase is far less accurate, with errors between 0.25 and 0.9 on the larger of the
+# two angles, and shows no convergence on these grids: its error jumps from one grid to the
+# next as whole pixels enter or leave the pillar. It is expected to converge at first order
+# on average as the pixels shrink, since the staircase pillar differs from the true one on a
+# band one pixel wide, but erratically. Near the wall, a staircase cannot represent the
+# field normal to it, which is singular at this contrast; the effective permittivity of the
+# cut pixels is what makes grids of a few tens of pixels accurate.
 
 run_table([("vFPSS-S, $(c.Nx) px, $(c.smoothing)", c.num, c.res) for c in convergence])
 
