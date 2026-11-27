@@ -166,14 +166,27 @@ function without_sources(f, s::BidirectionalSystem)
     end
 end
 
+# Round trip of a linear operator replayed from a recording of its kernels (a CUDA graph,
+# in the CUDA extension): the generic method runs it directly
+recorded_roundtrip(roundtrip!, backend) = roundtrip!
+
 # Linear operator v -> v - G·v of the fixed point, G the round trip without sources, run
-# on tmp_state
-function compute_linear_operator(s::BidirectionalSystem; adjoint::Bool = false)
+# on tmp_state. With graph = true, the round trips may be replayed from a graph recorded
+# once per operator (see recorded_roundtrip): on a GPU, the launches of the many small
+# kernels of a round trip are then made once, by the recording.
+function compute_linear_operator(s::BidirectionalSystem; adjoint::Bool = false,
+                                 graph::Bool = false)
     s_in, s_out, state = s.s_in_zero, s.s_out_zero, s.tmp_state
     roundtrip!() = without_sources(() -> compute_roundtrip!(s, s_in, s_out, state), s)
     roundtrip_adjoint!() = without_sources(
         () -> compute_roundtrip_adjoint!(s, s_in, s_out, state), s)
-    linear_operator(getdata(state), roundtrip!, roundtrip_adjoint!, adjoint)
+    if graph
+        backend = get_backend(getdata(state))
+        linear_operator(getdata(state), recorded_roundtrip(roundtrip!, backend),
+                        recorded_roundtrip(roundtrip_adjoint!, backend), adjoint)
+    else
+        linear_operator(getdata(state), roundtrip!, roundtrip_adjoint!, adjoint)
+    end
 end
 
 # res = α·(v - G·v) + β·res, the round trip G running on state
@@ -217,17 +230,19 @@ function fp_correction(solver::BidirectionalSolver)
 end
 
 """
-    fp_solve!(s, solver; n_warm_start = 0, resume = false, kwargs...)
+    fp_solve!(s, solver; n_warm_start = 0, graph = false, resume = false, kwargs...)
 
 Fixed point of the system by the Krylov solver, as a correction of the current state
 (which is the initial guess). With `resume = true`, continue the previous solve, stopped
 by `itmax`, where it stopped (GmresDRSolver only): the correction that it added to the
 state is first removed, and the right-hand side kept in the solver is reused, so that
 the solve makes the same products as a single one; `itmax` then bounds the products of
-this call.
+this call. With `graph = true`, the products replay a recording of the round trip (a CUDA
+graph, with CUDA loaded and the state on the GPU; ignored elsewhere), recorded at the
+first product of the solve: the same result, without the cost of launching its kernels.
 """
 function fp_solve!(s::BidirectionalSystem, solver::BidirectionalSolver;
-                   n_warm_start = 0, resume::Bool = false,
+                   n_warm_start = 0, graph::Bool = false, resume::Bool = false,
                    kwargs...)
     s_in, s_out = s.s_in, s.s_out
     v0 = getdata(s.fp_state)
@@ -246,7 +261,7 @@ function fp_solve!(s::BidirectionalSystem, solver::BidirectionalSolver;
         compute_roundtrip!(s, s_in, s_out, solver.r)
         @. vr -= v0
     end
-    op = compute_linear_operator(s)
+    op = compute_linear_operator(s; graph)
     if resume
         krylov_solve!(solver, op; atol = solver.atol[], resume, kwargs...)
     else
@@ -300,7 +315,7 @@ function fp_solve!(s::BidirectionalSystem, ::Nothing; kwargs...)
 end
 
 function fp_solve_adjoint!(s::BidirectionalSystem, solver::BidirectionalSolver;
-                           n_warm_start = 0, resume::Bool = false,
+                           n_warm_start = 0, graph::Bool = false, resume::Bool = false,
                            kwargs...)
     s_in, s_out = s.s_in_adj, s.s_out_adj
     v0 = getdata(s.fp_state_adj)
@@ -318,7 +333,7 @@ function fp_solve_adjoint!(s::BidirectionalSystem, solver::BidirectionalSolver;
         compute_roundtrip_adjoint!(s, s_in, s_out, solver.r)
         @. vr -= v0
     end
-    op = compute_linear_operator(s; adjoint = true)
+    op = compute_linear_operator(s; adjoint = true, graph)
     if resume
         krylov_solve!(solver, op; resume, kwargs...)
     else

@@ -12,4 +12,6 @@ CUDA.cu(u::VectorialField) = set_field_data(u, cu(u.Ex), cu(u.Ey), cu(u.Hx), cu(
 
 # CUFFT plans take no planning flags: the generic fft_plan and bfft_plan apply as they are
 
+include("cuda/graphs.jl")
+
 end

@@ -20,8 +20,8 @@ function plane_wave(m, n)
     ScalarWaveField(E, ds, λ, n)
 end
 
-function loss(s, solver, W)
-    out = propagate(s, solver; rtol = 1e-13)
+function loss(s, solver, W; kwargs...)
+    out = propagate(s, solver; rtol = 1e-13, kwargs...)
     sum(abs2, W .* out.transmitted.E) + sum(abs2, W .* out.reflected.E)
 end
 
@@ -55,6 +55,9 @@ end
             solver = GmresSolver(s; memory = 100)
             g = Zygote.gradient(s -> loss(s, solver, W), s)[1].components[2].n_xyz
             @test size(g) == size(n)
+            # graph = true reaches the adjoint solve (ignored on the CPU): same gradient
+            gg = Zygote.gradient(s -> loss(s, solver, W; graph = true), s)[1]
+            @test gg.components[2].n_xyz == g
             h = 1e-6
             δ = randn(rng, N, N, nz)
             d = finite_difference(s, p, n, δ, h, W)

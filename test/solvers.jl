@@ -150,6 +150,15 @@ end
                 @test relerr(out.reflected.E, ref.reflected.E) < 1e-8
             end
         end
+        # graph = true: ignored on the CPU (recorded round trips need CUDA), the same
+        # products; the keyword reaches the operator without disturbing the solvers
+        for make in (BicgstabSolver, s -> GmresDRSolver(s; memory = 20, deflation = 10))
+            s1, s2 = system(ub), system(ub)
+            out1 = propagate(s1, make(s1); rtol = 1e-11)
+            out2 = propagate(s2, make(s2); rtol = 1e-11, graph = true)
+            @test out2.transmitted.E == out1.transmitted.E
+            @test out2.reflected.E == out1.reflected.E
+        end
         # The batch of GMRES-DR solves each element as alone
         for e in 1:2
             u = ScalarWaveField(E[:, :, e], ds, λ, 1.33)
