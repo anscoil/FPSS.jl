@@ -2,7 +2,8 @@
 #
 # The resonant grating of the paper: lines of silicon-like index 3.8, 0.1 µm thick,
 # filling 85 % of a period of 0.9 µm, on a glass substrate (1.5), illuminated from the air
-# at normal incidence between 0.75 and 1.80 µm. The thin layer guides light: at some
+# at normal incidence between 0.75 and 2.0 µm (the paper stops at 1.80 µm, in the tail of
+# a resonance; the indices are taken constant). The thin layer guides light: at some
 # wavelengths a diffraction order of the grating excites a guided mode, which leaks back
 # into the order 0, and the reflectance shows sharp asymmetric (Fano) peaks. It is a
 # demanding test of the vectorial split step: a strong contrast (ε from 1 to 14.4),
@@ -59,13 +60,14 @@ structure_figure()
 
 # ## The spectrum
 #
-# FMMAX with the orders -40..40 every 4 nm (its error, against 161 orders, is about
-# 3×10⁻⁵ in TE and 6×10⁻⁵ in TM), and FPSS every 8 nm with 80 pixels per period
-# (Δx = 11 nm) and 120 slices (Δz = 0.8 nm), reference index 1.9494 + 0.05i, close to
-# √(n1·n2), GMRES to a relative residual of 10⁻⁹.
+# From 0.75 to 2.0 µm: FMMAX with the orders -40..40 every 4 nm (its error, against 161
+# orders, is about 3×10⁻⁵ in TE and 6×10⁻⁵ in TM), and FPSS every 8 nm with 80 pixels per
+# period (Δx = 11 nm) and 120 slices (Δz = 0.8 nm), reference index 1.9494 + 0.05i, close
+# to √(n1·n2), GMRES to a relative residual of 10⁻⁹.
 
-const LAMS_REF = scan_lambdas(4)      # 264 wavelengths
-const LAMS = scan_lambdas(8)          # 132 wavelengths
+const LAM_MAX = GRATING["scan"]["lam_max_spectrum"]
+const LAMS_REF = scan_lambdas(4; lam_max = LAM_MAX)   # 314 wavelengths
+const LAMS = scan_lambdas(8; lam_max = LAM_MAX)       # 157 wavelengths
 const G = grid(; Nx = 80)             # nz = 120
 ref = fmmax(LAMS_REF, 40; name = "spectrum");
 
@@ -77,9 +79,10 @@ spectrum = cached("spectrum", (LAMS, G)) do
 end
 spectrum_figure(ref, spectrum)
 
-# Expected (runs of the paper): RMS differences of R of about 6×10⁻⁴ in TE and 3×10⁻⁴ in
-# TM, the largest (4×10⁻³ and 1.4×10⁻³) on the steep flanks of the resonances, where a
-# small shift of a peak makes a large difference of R. The energy balance R + T = 1 holds
+# Expected (runs of the paper, which stop at 1.80 µm): RMS differences of R up to 1.80 µm
+# of 5.9×10⁻⁴ in TE and 2.6×10⁻⁴ in TM (first column of the table), the largest (4×10⁻³
+# and 1.4×10⁻³) on the steep flanks of the resonances, where a small shift of a peak makes
+# a large difference of R. The energy balance R + T = 1 holds
 # to 10⁻⁴ (the imaginary part of the reference index costs a little energy, an error of
 # the splitting that decreases as Δz²). GMRES takes 9 iterations in TE (17 at most), 29
 # in TM (38 at most). In TE, sFPSS-S and vFPSS-S agree to the tolerance of the solver

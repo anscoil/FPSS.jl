@@ -99,7 +99,8 @@ end
 
 """
 Reflectance of FMMAX (line) and FPSS (points), and the difference, in TE and TM: the
-vectorial model in both, the scalar one in TE (crosses), which solves the same problem.
+vectorial model in both (dots), the scalar one in TE (open circles), which solves the same
+problem.
 """
 function spectrum_figure(ref, res)
     fig = Figure(size = (1400, 760))
@@ -110,16 +111,21 @@ function spectrum_figure(ref, res)
                    yscale = log10)
         lines!(ax, ref["lambdas"], ref["R_$pol"]; color = :black, linewidth = 1.5,
                label = "FMMAX")
-        models = pol === :TE ? ((:vectorial, :circle, 9), (:scalar, :xcross, 11)) :
-                 ((:vectorial, :circle, 9),)
-        for (model, marker, size) in models
+        # sFPSS-S (TE) as open circles around the dots of vFPSS-S: the two coincide
+        models = pol === :TE ? (:scalar, :vectorial) : (:vectorial,)
+        for model in models
             s = select(res, model, pol)
             lams, R = Float64[r.λ for r in s], Float64[r.R for r in s]
-            color = model === :scalar ? COLORS[3] : POL_COLOR[pol]
-            label = model === :scalar ? "sFPSS-S" : "vFPSS-S"
-            scatter!(ax, lams, R; color, marker, markersize = size, label)
-            err = abs.(R .- reference_at(ref, pol, lams))
-            scatter!(ax2, lams, max.(err, 1e-7); color, marker, markersize = size - 3)
+            err = max.(abs.(R .- reference_at(ref, pol, lams)), 1e-7)
+            if model === :scalar
+                style = (; color = :transparent, strokecolor = COLORS[3], strokewidth = 1.5)
+                scatter!(ax, lams, R; style..., markersize = 15, label = "sFPSS-S")
+                scatter!(ax2, lams, err; style..., markersize = 12)
+            else
+                scatter!(ax, lams, R; color = POL_COLOR[pol], markersize = 7,
+                         label = "vFPSS-S")
+                scatter!(ax2, lams, err; color = POL_COLOR[pol], markersize = 5)
+            end
         end
         axislegend(ax; position = :lt)
         ylims!(ax2, 1e-6, 1e-1)
@@ -321,18 +327,24 @@ end
 # Tables
 # ---------------------------------------------------------------------------------------
 
-"""Errors of the spectrum against FMMAX, energy balance, iterations and times."""
+"""
+Errors of the spectrum against FMMAX (RMS over the window of the paper and over the whole
+spectrum, largest), energy balance, iterations and times.
+"""
 function spectrum_table(ref, res)
-    @printf("%-14s %10s %10s %12s %12s %8s\n", "model", "RMS ΔR", "max |ΔR|",
-            "max|R+T-1|", "iterations", "time")
+    lam_max = GRATING["scan"]["lam_max"]
+    @printf("%-9s %14s %12s %10s %12s %12s %8s\n", "model", "RMS ΔR, paper",
+            "RMS ΔR, all", "max |ΔR|", "max|R+T-1|", "iterations", "time")
+    println(" "^10, @sprintf("(λ ≤ %.2f µm)", lam_max))
     for (model, pol) in ((:scalar, :TE), (:vectorial, :TE), (:vectorial, :TM))
         s = select(res, model, pol)
-        err = [r.R for r in s] .- reference_at(ref, pol, [r.λ for r in s])
+        lams = [r.λ for r in s]
+        err = [r.R for r in s] .- reference_at(ref, pol, lams)
         its = sort([r.niter for r in s])
-        @printf("%-14s %10.1e %10.1e %12.1e %7d to %3d %7.1f s\n",
-                "$(model == :scalar ? "sFPSS" : "vFPSS") $pol", rms(err),
-                maximum(abs, err), maximum(r -> abs(r.R + r.T - 1), s), its[1], its[end],
-                sum(r -> r.time, s))
+        @printf("%-9s %14.1e %12.1e %10.1e %12.1e %7d to %3d %7.1f s\n",
+                "$(model == :scalar ? "sFPSS" : "vFPSS") $pol",
+                rms(err[in_paper_window.(lams)]), rms(err), maximum(abs, err),
+                maximum(r -> abs(r.R + r.T - 1), s), its[1], its[end], sum(r -> r.time, s))
     end
     sv, vv = select(res, :scalar, :TE), select(res, :vectorial, :TE)
     @printf("TE, sFPSS-S against vFPSS-S: max |ΔR| = %.1e, time ratio %.2f\n",

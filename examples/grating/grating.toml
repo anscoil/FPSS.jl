@@ -15,8 +15,8 @@ fill = 0.85     # fraction of n2 in one period
 # The wavelengths of the paper: 1 nm steps on half nanometers (never exactly on a
 # Rayleigh wavelength, λ = period·n1 = 0.9 or period·n3 = 1.35, where an order grazes)
 lam_min = 0.7505
-lam_max = 1.8045
-n_lam = 1055
+lam_max = 1.8045         # the window of the paper (its comparisons and statistics)
+lam_max_spectrum = 2.0045   # the spectra shown, to the end of the TE resonance at 1.76 µm
 
 [fmmax]
 nx_eps = 1800   # samples of ε over a period for its Fourier coefficients (0.5 nm)

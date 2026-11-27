@@ -16,11 +16,18 @@ include(joinpath(@__DIR__, "..", "shapes.jl"))
 const GRATING = TOML.parsefile(joinpath(@__DIR__, "grating.toml"))
 const ST = GRATING["structure"]
 
-"""The wavelengths of the paper (1 nm steps), every `stride`-th one."""
-function scan_lambdas(stride = 1)
-    s = GRATING["scan"]
-    collect(range(s["lam_min"], s["lam_max"]; length = s["n_lam"]))[1:stride:end]
+"""
+The wavelengths of the paper (1 nm steps from lam_min), every `stride`-th one, up to
+lam_max (by default that of the paper; the spectra go to lam_max_spectrum).
+"""
+function scan_lambdas(stride = 1; lam_max = GRATING["scan"]["lam_max"])
+    lam_min = GRATING["scan"]["lam_min"]
+    n = round(Int, (lam_max - lam_min) / 1e-3) + 1
+    collect(range(lam_min, lam_max; length = n))[1:stride:end]
 end
+
+"""The window of the paper: its statistics are computed there."""
+in_paper_window(λ) = λ <= GRATING["scan"]["lam_max"] + 1e-9
 
 """
     grid(; Nx = 80, nz = 3Nx ÷ 2, n0 = 1.9494 + 0.05im, shift = 0, smoothing = :none,
