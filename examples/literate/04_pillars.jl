@@ -241,29 +241,34 @@ jones_table(vcat(["reference of the paper" => T_scallop[1, :, :]],
 
 # ### The scalloped pillar as it rotates
 #
-# The same comparison of the curves as for the straight pillar. vFPSS-S is computed with
-# 40 pixels per side over the 19 angles. FMMAX needs a staircase here, and each angle
-# costs it about 20 s on 6 cores with 401 terms and 48 layers, an error of about
-# 1.6×10⁻² at θ = 0: it is computed every 10°, about three minutes.
+# The same comparison of the curves as for the straight pillar. Both codes must be run
+# finer than above for their curves to coincide: at θ = 0, vFPSS-S with 40 pixels and
+# FMMAX with 48 layers are each wrong by about 2×10⁻², and refining FMMAX alone leaves the
+# difference at this level. vFPSS-S is computed with 60 pixels per side over the 19 angles,
+# an error of 3.0×10⁻³ at θ = 0. FMMAX is computed with 401 terms and 96 layers, an error
+# of 8.0×10⁻³ at θ = 0. Each angle costs it about 40 s on 6 cores, and it is computed
+# every 10°, about six minutes.
 
 const THETAS_SCALLOP = collect(0.0:10.0:90.0)
-ref_scallop = fmmax_pillar(scalloped, THETAS_SCALLOP, 400; layers = 48);
+const LAYERS_ROTATION = 96
+ref_scallop = fmmax_pillar(scalloped, THETAS_SCALLOP, 400; layers = LAYERS_ROTATION);
 
 #-
 
-num_scallop_rot = pillar_numerics(scalloped; Nx = 40)
+num_scallop_rot = pillar_numerics(scalloped; Nx = 60)
 scallop_rotation = cached("pillars_scalloped_rotation", (num_scallop_rot, THETAS)) do
     warm_up(scalloped; device)
     solve_angles(scalloped, num_scallop_rot, deg2rad.(THETAS); device, ntasks)
 end
-rotation_figure(scallop_rotation, ref_scallop; label_ref = "FMMAX (48 layers)")
+rotation_figure(scallop_rotation, ref_scallop;
+                label_ref = "FMMAX ($LAYERS_ROTATION layers)")
 
-# In the runs of the paper, vFPSS-S with 40 pixels and FMMAX with 401 terms and 48 layers
-# differ by at most 1.7×10⁻² at 0, 22.5 and 45°, and their errors against the reference
-# at θ = 0 are 2.0×10⁻² and 1.6×10⁻².
+# In the runs of the paper, vFPSS-S with 60 pixels and FMMAX with 401 terms and 96 layers
+# differ by at most 1.1×10⁻² at 0, 22.5 and 45°, and their errors against the reference
+# at θ = 0 are 3.0×10⁻³ and 8.0×10⁻³.
 
 common = [findfirst(==(θ), THETAS) for θ in THETAS_SCALLOP]
-@printf("vFPSS-S (40 pixels) against FMMAX (401 terms, 48 layers), %d angles: %.1e\n",
+@printf("vFPSS-S (60 pixels) against FMMAX (401 terms, 96 layers), %d angles: %.1e\n",
         length(common), jones_error(scallop_rotation.T[common, :, :], jones(ref_scallop)))
 @printf("against the reference of the paper at θ = 0: vFPSS-S %.1e, FMMAX %.1e\n",
         jones_error(scallop_rotation.T[1:1, :, :], T_scallop),
