@@ -92,18 +92,16 @@ const BEAD_MIRROR = DEVICE === :gpu   # the bead below the mirror: by default on
 using FPSS
 using CairoMakie
 using LinearAlgebra
-using Markdown
-using Printf
-using Serialization
 include("common.jl")
 include(joinpath("tomography", "tomography.jl"))
+include(joinpath("tomography", "notebook.jl"))
 if DEVICE === :gpu
     using CUDA
 end
 device = DEVICE === :gpu ? CUDA.cu : identity
 set_theme!(fontsize = 15, Axis = (; titlefont = :regular));
 
-# ## Cases and their computation
+# ## Cases
 #
 # The settings of each case: window (side W and number of pixels N, from
 # `tomography/phantoms.toml`), width of the absorbing bands (µm), models. The defaults of
@@ -128,216 +126,17 @@ const CASES = Dict(
                      BEAD..., solver = "gmresdr40_f16", models = [:BPM, :T1, :sS, :S]),
 )
 
-"""Settings of a case: phantom (with its mirror), window, numerical parameters."""
-function case_settings(id)
-    spec = CASES[id]
-    ph = load_phantom(spec.phantom)
-    W, N = ph.windows[spec.window]
-    gap = get(spec, :mirror_gap, nothing)
-    isnothing(gap) || (ph = mirror_phantom(ph, gap))
-    own = (:phantom, :window, :mirror_gap, :models)
-    num = numerics(; NamedTuple{filter(k -> !(k in own), keys(spec))}(spec)..., device,
-                   graph = DEVICE === :gpu)
-    (; id, ph, W, N, gap, num, models = spec.models)
-end
-
-const COMPUTED = Dict{Symbol, Any}()    # the cases computed by this notebook
-
-"""
-Reference and models of a case: (; settings..., ref, res, n_xz), with n_xz the index on
-the plane y = 0. The results (ref, res, n_xz: arrays and numbers only, so that another
-session can read them) are kept in data/ with the settings of the case; a file that cannot
-be read is recomputed.
-"""
-compute(id; force::Bool = false) = (COMPUTED[id] = compute_case(id; force))
-
-function compute_case(id; force::Bool = false)
-    c = case_settings(id)
-    key = JSON.json((; id, spec = CASES[id], format = 5, c.num.graph))
-    path = joinpath(DATA, "tomography_$id.jls")
-    if !force && isfile(path) && isfile(path * ".json") && read(path * ".json", String) == key
-        stored = try
-            deserialize(path)
-        catch
-            nothing
-        end
-        if !isnothing(stored)
-            println("$id: results of an earlier run with the same settings")
-            return (; c..., stored...)
-        end
-    end
-    println("\n=== $id")
-    tag = @sprintf("%s_W%g_N%d%s", c.ph.name, c.W, c.N, isnothing(c.gap) ? "" : "_mirror")
-    ref = run_reference("tomo_mstm.py",
-                        (; phantom = c.ph.name, c.W, c.N, tilt = 0, mirror_gap = c.gap);
-                        output = "tomo_mstm_$tag.npz")
-    ε = voxelize(c.ph, c.W, c.N, c.num)
-    warm_up(c.ph, c.W, c.N, c.num, ε; c.models)
-    res = run_models(c.ph, c.W, c.N, c.num, ε; c.models)
-    stored = (; ref, res, n_xz = sqrt.(ε[:, c.N ÷ 2 + 1, :]))
-    mkpath(DATA)
-    serialize(path, stored)
-    write(path * ".json", key)
-    (; c..., stored...)
-end;
-
+# Each case is computed once by `compute` (tomography/notebook.jl): the MSTM reference,
+# the voxels, then each model, first run on a coarse grid for the compilation; the
+# results are kept in `data/`.
+#
 # ## Figures and tables
 #
-# The functions below draw, for one case: the section of the sample; the field of MSTM
-# next to the error of each model, |E − E_MSTM|, on a logarithmic scale common to all
-# models, relative to the largest value of the MSTM field shown; the same along the line
-# y = 0; and the table of the errors, iterations and times.
-# The maps cover the object and its surroundings, inside the absorbing bands.
-
-const COLORS = Dict(:mstm => :black, :BPM => :steelblue, :BPMt => :steelblue,
-                    :T1 => :darkorange, :sS => :goldenrod, :sSN => :goldenrod,
-                    :S1 => :mediumpurple, :S2 => :seagreen, :S => :firebrick,
-                    :SN => :firebrick)
-
-"""Section y = 0 of the voxelized sample, with the planes of the comparison."""
-function sample_section(c)
-    (; ph, W, N, n_xz) = c
-    x = collect(window_axis(W, N))
-    nz = size(n_xz, 2)
-    z = ph.z_in .+ ((1:nz) .- 0.5) .* ((ph.z_out - ph.z_in) / nz)
-    half = ph.radius + 2
-    top = is_mirror(ph) ? ph.z_out + 1.0 : ph.z_out + 0.8
-    fig = Figure(size = (720, 560))
-    ax = Axis(fig[1, 1]; xlabel = "x (µm)", ylabel = "z (µm)", aspect = DataAspect(),
-              title = "$(ph.description): section y = 0 of the voxels")
-    hm = heatmap!(ax, x, z, n_xz; colormap = :Blues,
-                  colorrange = (ph.n_medium, maximum(s.n for s in ph.spheres)))
-    hlines!(ax, [ph.z_in]; color = :firebrick, linestyle = :dash, linewidth = 2)
-    text!(ax, -half + 0.1, ph.z_in - 0.1; text = "R compared here", color = :firebrick,
-          align = (:left, :top))
-    if is_mirror(ph)
-        poly!(ax, Rect2f(-half, ph.z_out, 2half, 0.4); color = :gray50)
-        text!(ax, -half + 0.1, ph.z_out + 0.45; text = "perfect mirror", color = :gray30,
-              align = (:left, :bottom))
-    else
-        hlines!(ax, [ph.z_out]; color = :firebrick, linestyle = :dash, linewidth = 2)
-        text!(ax, -half + 0.1, ph.z_out + 0.1; text = "T compared here",
-              color = :firebrick, align = (:left, :bottom))
-    end
-    text!(ax, 0, ph.z_in - 0.6; text = "incident plane wave ↑", align = (:center, :top))
-    xlims!(ax, -half, half)
-    ylims!(ax, ph.z_in - 1.4, top)
-    Colorbar(fig[1, 2], hm; label = "refractive index")
-    fig
-end
-
-"""The x component of a field of the polarization x, seen through the pupil."""
-main_field(c, A) = seen(A[1, 1, :, :], c.ph, c.W, c.N, c.num)
-
-reference_field(c, which) = main_field(c, c.ref[which === :T ? "T" : "R"])
-model_field(c, m, which) = main_field(c, getproperty(c.res[m], which))
-
-"""Whether a model computes a reflected field (the forward ones do in front of a mirror)."""
-reflects(c, m) = is_mirror(c.ph) || m in (:S1, :S2, :S, :SN, :sS, :sSN)
-
-"""Errors of the models of a case (rms over the two polarizations), by model."""
-case_errors(c) = Dict(m => rms_errors(c.res[m], c.ref, c.ph, c.W, c.N, c.num)
-                      for m in c.models)
-
-"""
-The field shown for MSTM: the scattered part |T - E_inc| for T, |R| for R; the errors
-are relative to its largest value.
-"""
-shown_field(c, which, E_ref) = which === :T ? abs.(E_ref .- 1) : abs.(E_ref)
-
-const ERROR_RANGE = (1e-4, 1.0)    # relative errors shown, logarithmic scale
-
-"""
-The field of MSTM (scattered part for T) and the relative error of each model,
-|E − E_MSTM| / max |E_MSTM|, on a common logarithmic scale; the error in the pupil of each
-model in its title.
-"""
-function field_maps(c; which = :T, models = c.models)
-    (; ph, W, N) = c
-    x = collect(window_axis(W, N))
-    keep = findall(abs.(x) .<= ph.radius + 1.5)
-    xs = x[keep]
-    crop(F) = F[keep, keep]
-    E_ref = crop(reference_field(c, which))
-    shown = shown_field(c, which, E_ref)
-    scale = maximum(shown)
-    e = case_errors(c)
-    ncol = 4
-    nrow = cld(1 + length(models), ncol)
-    fig = Figure(size = (1350, 320 * nrow + 30))
-    cell(k) = fig[fldmod1(k, ncol)...]
-    axis(k, title) = Axis(cell(k); title, aspect = DataAspect(),
-                          xlabel = k > (nrow - 1) * ncol ? "x (µm)" : "",
-                          ylabel = mod1(k, ncol) == 1 ? "y (µm)" : "")
-    ax = axis(1, which === :T ? "MSTM: scattered field |T − E_inc|" :
-                 "MSTM: reflected field |R|")
-    hm = heatmap!(ax, xs, xs, shown; colormap = :viridis)
-    hme = nothing
-    for (k, m) in enumerate(models)
-        err = abs.(crop(model_field(c, m, which)) .- E_ref) ./ scale
-        v = getproperty(e[m], which)
-        ax = axis(k + 1, @sprintf("%s: error %s", MODEL_LABELS[m], percent(v)))
-        hme = heatmap!(ax, xs, xs, clamp.(err, ERROR_RANGE...); colormap = :inferno,
-                       colorscale = log10, colorrange = ERROR_RANGE)
-    end
-    Colorbar(fig[1:nrow, ncol + 1], hm; label = "MSTM (incident amplitude 1)")
-    Colorbar(fig[1:nrow, ncol + 2], hme; label = "|E − E_MSTM| / max |E_MSTM|",
-             scale = log10)
-    fig
-end
-
-"""
-Along y = 0: the field of MSTM, and the relative error |E − E_MSTM| / max |E_MSTM| of each
-model (complex: amplitude and phase).
-"""
-function profiles(c; which = :T, models = c.models)
-    (; ph, W, N, num) = c
-    x = collect(window_axis(W, N))
-    keep = findall(abs.(x) .<= W / 2 - num.absorber)
-    xk = x[keep]
-    j = N ÷ 2 + 1
-    E_ref = reference_field(c, which)[keep, j]
-    shown = shown_field(c, which, E_ref)
-    scale = maximum(shown)
-    fig = Figure(size = (1350, 450))
-    ax1 = Axis(fig[1, 1]; xlabel = "x (µm)", title = "MSTM along y = 0",
-               ylabel = which === :T ? "|T − E_inc|" : "|R|")
-    ax2 = Axis(fig[1, 2]; xlabel = "x (µm)", yscale = log10,
-               title = "relative error |E − E_MSTM| / max |E_MSTM| along y = 0")
-    lines!(ax1, xk, shown; color = :black, linewidth = 3)
-    for m in models
-        E = model_field(c, m, which)[keep, j]
-        err = max.(abs.(E .- E_ref) ./ scale, 1e-6)
-        lines!(ax2, xk, err; color = COLORS[m], linewidth = 2, label = MODEL_LABELS[m])
-    end
-    Legend(fig[1, 3], ax2; framevisible = false)
-    fig
-end
-
-function percent(v)
-    !isfinite(v) || v > 10 ? "diverges" :
-    v < 0.01 ? @sprintf("%.2f %%", 100v) : v < 0.1 ? @sprintf("%.1f %%", 100v) :
-    @sprintf("%.0f %%", 100v)
-end
-
-"""Errors, iterations and times of the models of a case."""
-function error_table(c)
-    e = case_errors(c)
-    mirror = is_mirror(c.ph)
-    header = mirror ? "| model | what it is | error on R | iterations | time (s) |" :
-             "| model | what it is | error on T | error on R | iterations | time (s) |"
-    lines = [header, "|" * repeat(" --- |", mirror ? 5 : 6)]
-    for m in c.models
-        r = c.res[m]
-        R = reflects(c, m) ? percent(e[m].R) : "none"
-        desc = mirror && m in (:BPM, :BPMt, :T1) ? MODEL_DESCRIPTIONS[m] * ", double pass" :
-               MODEL_DESCRIPTIONS[m]
-        cols = mirror ? [R] : [percent(e[m].T), R]
-        push!(lines, "| $(MODEL_LABELS[m]) | $desc | " * join(cols, " | ") *
-                     " | $(r.niter) | $(@sprintf("%.2f", r.time)) |")
-    end
-    Markdown.parse(join(lines, "\n"))
-end;
+# For each case (functions of tomography/notebook.jl): the section of the sample; the
+# field of MSTM next to the error of each model, |E − E_MSTM|, on a logarithmic scale
+# common to all models, relative to the largest value of the MSTM field shown; the same
+# along the line y = 0; and the table of the errors, iterations and times. The maps cover
+# the object and its surroundings, inside the absorbing bands.
 
 # ## The weak sphere
 #
@@ -484,24 +283,4 @@ BEAD_MIRROR ? error_table(case_bead_mirror) : nothing
 # to the scattered field, reflected field R relative to itself ("none": the model has no
 # reflected field).
 
-let order = [:sphere, :sphere_mirror, :bead, :bead_mirror]
-    columns = (:BPM, :T1, :sSN, :S1, :S2, :SN)
-    lines = ["| case | " * join((MODEL_LABELS[m] for m in columns), " | ") * " |",
-             "|" * repeat(" --- |", 1 + length(columns))]
-    for id in filter(in(keys(COMPUTED)), order)
-        c = COMPUTED[id]
-        e = case_errors(c)
-        mirror = is_mirror(c.ph)
-        cell(m) = begin
-            k = m === :SN && !(m in c.models) ? :S :
-                m === :sSN && !(m in c.models) ? :sS : m
-            k in c.models || return "—"
-            T = mirror ? "" : "T " * percent(e[k].T)
-            R = reflects(c, k) ? "R " * percent(e[k].R) : "R none"
-            mirror ? R : "$T, $R"
-        end
-        push!(lines, "| $(c.ph.description)$(mirror ? ", below the mirror" : "") | " *
-                     join((cell(m) for m in columns), " | ") * " |")
-    end
-    Markdown.parse(join(lines, "\n"))
-end
+summary_table([:sphere, :sphere_mirror, :bead, :bead_mirror])
