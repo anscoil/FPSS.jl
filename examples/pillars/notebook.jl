@@ -39,6 +39,50 @@ end
 jones(ref) = ComplexF64.(ref["T"])
 
 """
+    stored_fmmax_pillar(p, thetas_deg, num_terms; layers, file, compute = false)
+
+FMMAX on the pillar p, as `fmmax_pillar`, for runs too long to be repeated by every reader:
+the Jones matrices are kept in the TOML file `file` of examples/pillars, distributed with
+the notebook. Without `compute`, the stored results are read when their parameters match;
+otherwise FMMAX runs, with a warning, and the file is written. Returns a Dict with the
+keys thetas (radians), T[k, out, in] and t_solve (time of the run that produced them).
+"""
+function stored_fmmax_pillar(p, thetas_deg, num_terms; layers, file, compute::Bool = false)
+    path = joinpath(@__DIR__, file)
+    params = Dict("pillar" => string(p.name), "thetas_deg" => collect(Float64, thetas_deg),
+                  "num_terms" => num_terms, "layers" => layers,
+                  "n_grid" => PILLARS["fmmax"]["n_grid"])
+    if !compute && isfile(path)
+        stored = TOML.parsefile(path)
+        if stored["params"] == params
+            println("$file: stored results of FMMAX, computed in ",
+                    @sprintf("%.0f s", stored["t_solve"]), " on ", stored["machine"])
+            T = [complex(stored["T"][k][2i + o - 2]...)
+                 for k in eachindex(thetas_deg), o in 1:2, i in 1:2]
+            return Dict("thetas" => deg2rad.(params["thetas_deg"]), "T" => T,
+                        "t_solve" => [stored["t_solve"]])
+        end
+        println("$file: stored for other parameters, FMMAX runs again")
+    end
+    @warn "FMMAX runs $(length(thetas_deg)) angles with $num_terms terms and $layers " *
+          "layers: about $(round(Int, 40 * length(thetas_deg) / 60)) min on 6 cores. " *
+          "The results are then stored in examples/pillars/$file."
+    ref = fmmax_pillar(p, thetas_deg, num_terms; layers, batch = 1)
+    T = jones(ref)
+    out = Dict("params" => params, "t_solve" => only(ref["t_solve"]),
+               "machine" => "$(Threads.nthreads()) logical cores, $(Sys.cpu_info()[1].model)",
+               "T" => [[[real(T[k, o, i]), imag(T[k, o, i])] for i in 1:2 for o in 1:2]
+                       for k in axes(T, 1)])
+    open(path, "w") do io
+        println(io, "# FMMAX on the $(p.name) pillar, written by stored_fmmax_pillar ",
+                "(pillars/notebook.jl). T: zero-order Jones matrices T[out, in] for each ",
+                "angle, column by column (xx, yx, xy, yy), as [re, im].")
+        TOML.print(io, out; sorted = true)
+    end
+    ref
+end
+
+"""
     straight_reference(p; compute = false)
 
 Reference of the straight pillar at θ = 0 and 45°, T[k, out, in], and its uncertainty:

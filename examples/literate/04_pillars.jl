@@ -244,14 +244,21 @@ jones_table(vcat(["reference of the paper" => T_scallop[1, :, :]],
 # The same comparison of the curves as for the straight pillar. Both codes must be run
 # finer than above for their curves to coincide: at θ = 0, vFPSS-S with 40 pixels and
 # FMMAX with 48 layers are each wrong by about 2×10⁻², and refining FMMAX alone leaves the
-# difference at this level. vFPSS-S is computed with 60 pixels per side over the 19 angles,
-# an error of 3.0×10⁻³ at θ = 0. FMMAX is computed with 401 terms and 96 layers, an error
-# of 8.0×10⁻³ at θ = 0. Each angle costs it about 40 s on 6 cores, and it is computed
-# every 10°, about six minutes.
+# difference at this level. vFPSS-S is computed with 60 pixels per side, an error of
+# 3.0×10⁻³ at θ = 0, and FMMAX with 401 terms and 96 layers, an error of 8.0×10⁻³, both
+# over the 19 angles.
+#
+# **Long computation.** FMMAX costs about 40 s per angle on 6 cores here, about 13 minutes
+# for the 19 angles. Its results are therefore stored with the notebook, in
+# `pillars/scalloped_rotation_fmmax.toml`, and read back by default. With
+# COMPUTE_SCALLOP_ROTATION = true, or if the file is missing, FMMAX runs again and
+# rewrites the file.
 
-const THETAS_SCALLOP = collect(0.0:10.0:90.0)
+const COMPUTE_SCALLOP_ROTATION = false
 const LAYERS_ROTATION = 96
-ref_scallop = fmmax_pillar(scalloped, THETAS_SCALLOP, 400; layers = LAYERS_ROTATION);
+ref_scallop = stored_fmmax_pillar(scalloped, THETAS, 400; layers = LAYERS_ROTATION,
+                                  file = "scalloped_rotation_fmmax.toml",
+                                  compute = COMPUTE_SCALLOP_ROTATION);
 
 #-
 
@@ -267,15 +274,13 @@ rotation_figure(scallop_rotation, ref_scallop;
 # differ by at most 1.1×10⁻² at 0, 22.5 and 45°, and their errors against the reference
 # at θ = 0 are 3.0×10⁻³ and 8.0×10⁻³.
 
-common = [findfirst(==(θ), THETAS) for θ in THETAS_SCALLOP]
 @printf("vFPSS-S (60 pixels) against FMMAX (401 terms, 96 layers), %d angles: %.1e\n",
-        length(common), jones_error(scallop_rotation.T[common, :, :], jones(ref_scallop)))
+        length(THETAS), jones_error(scallop_rotation.T, jones(ref_scallop)))
 @printf("against the reference of the paper at θ = 0: vFPSS-S %.1e, FMMAX %.1e\n",
         jones_error(scallop_rotation.T[1:1, :, :], T_scallop),
         jones_error(jones(ref_scallop)[1:1, :, :], T_scallop))
 @printf("%-26s %10s\n", "", "time (s)")
-@printf("%-26s %10.1f\n", "FMMAX, $(length(THETAS_SCALLOP)) angles",
-        only(ref_scallop["t_solve"]))
+@printf("%-26s %10.1f\n", "FMMAX, $(length(THETAS)) angles", only(ref_scallop["t_solve"]))
 @printf("%-26s %10.1f\n", "vFPSS-S, $(length(THETAS)) angles", scallop_rotation.wall)
 
 # ## FDTDX on the straight pillar
