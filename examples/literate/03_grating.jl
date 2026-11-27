@@ -82,7 +82,7 @@ ref = fmmax(LAMS_REF, 40; name = "spectrum");
 #-
 
 const MODELS = ((:vectorial, :TE), (:vectorial, :TM), (:scalar, :TE))
-spectrum = cached("spectrum", (LAMS, G)) do
+spectrum = cached("grating_spectrum", (LAMS, G)) do
     solve_all([(λ, model, pol, G) for λ in LAMS for (model, pol) in MODELS])
 end
 spectrum_figure(ref, spectrum)
@@ -108,7 +108,7 @@ spectrum_table(ref, spectrum)
 
 const LAMS_ZOOM = filter(λ -> 1.7305 <= λ <= 1.7805, scan_lambdas(1))
 ref_zoom = fmmax(LAMS_ZOOM, 40; name = "zoom")
-zoom = cached("zoom", (LAMS_ZOOM, :scalar, 40, 80, 160)) do
+zoom = cached("grating_zoom", (LAMS_ZOOM, :scalar, 40, 80, 160)) do
     [Nx => solve_all([(λ, :scalar, :TE, grid(; Nx)) for λ in LAMS_ZOOM])
      for Nx in (40, 80, 160)]
 end
@@ -145,7 +145,7 @@ peaks = peak_table(ref_zoom, zoom, :TE)
 # of the air, Λ·n1 = 0.9 µm: the orders ±1 propagate on both sides, at about 62° in the
 # air.
 
-near = cached("near_field", (λ_res, G)) do
+near = cached("grating_near_field", (λ_res, G)) do
     [solve_grating(λ, :vectorial, pol, G; fields = true)
      for (λ, pol) in ((1.3025, :TE), (λ_res, :TE), (1.0865, :TE), (0.7966, :TM))]
 end
@@ -170,7 +170,7 @@ ref80 = fmmax(LAMS_CONV, 80; name = "convergence");
 
 #-
 
-conv = cached("convergence", (LAMS_CONV, NXS)) do
+conv = cached("grating_convergence", (LAMS_CONV, NXS)) do
     solve_all(vec([(λ, :vectorial, pol, grid(; Nx)) for λ in LAMS_CONV, pol in (:TE, :TM),
                    Nx in NXS]))
 end
@@ -216,7 +216,7 @@ convergence_figure(conv_table)
 
 const LAM_S = 1.3025
 const NZS = [15, 30, 60, 120, 240]
-stiff = cached("stiffness", (LAM_S, NXS, NZS)) do
+stiff = cached("grating_stiffness", (LAM_S, NXS, NZS)) do
     solve_all(vec([(LAM_S, :vectorial, pol, grid(; Nx, nz)) for pol in (:TE, :TM),
                    Nx in NXS, nz in NZS]))
 end
@@ -274,7 +274,7 @@ iteration_table(stiff, :TE; itmax = 300)
 # the air, to 3.8, that of the lines, with Im(n0) = 0.05.
 
 const RE_N0 = [1.0, 1.2, 1.4, 1.6, 1.8, 1.95, 2.2, 2.6, 3.0, 3.4, 3.8]
-gauge = cached("gauge", (LAM_S, RE_N0)) do
+gauge = cached("grating_gauge", (LAM_S, RE_N0)) do
     gauge_grid(re) = grid(; Nx = 40, nz = 80, n0 = complex(re, 0.05))
     solve_all(vec([(LAM_S, :vectorial, pol, gauge_grid(re)) for pol in (:TE, :TM),
                    re in RE_N0]))
@@ -305,7 +305,7 @@ gauge_figure(gauge; itmax = 300)
 # then with n0 = 1.95 + 0.05i. The true residual of each solution is computed from one
 # more round trip.
 
-pitfall = cached("grazing", (0.878, 1.95)) do
+pitfall = cached("grating_grazing", (0.878, 1.95)) do
     [solve_grating(0.878, :vectorial, :TE, grid(; Nx = 40, nz = 80, n0); check = true)
      for n0 in (1.95 + 0im, 1.95 + 0.05im)]
 end
@@ -348,7 +348,7 @@ end
 # εxx, the others being equal to ⟨ε⟩.
 
 const NX_CUT = [24, 44, 84]
-cut = cached("smoothing", (LAMS_CONV, NX_CUT)) do
+cut = cached("grating_smoothing", (LAMS_CONV, NX_CUT)) do
     solve_all(vec([(λ, :vectorial, :TM, grid(; Nx, shift = 0.3, smoothing = s))
                    for λ in LAMS_CONV, Nx in NX_CUT, s in (:none, :iso, :aniso)]))
 end

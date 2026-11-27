@@ -1,0 +1,253 @@
+# # Nanopillar unit cells: a straight and a scalloped pillar against FMMAX and FDTDX
+#
+# Metasurfaces are made of high-contrast dielectric pillars, each of which shapes the
+# polarization and the phase of the light that crosses it. This notebook computes the
+# zero-order Jones matrix of the transmission of two unit cells of the paper, a square
+# cell of side 0.6 µm holding an elliptical pillar of amorphous silicon (n = 3.56), 0.72 µm
+# high, on a glass substrate (n = 1.452), illuminated from the substrate at λ = 915 nm. The
+# pillar turns by θ in the fixed cell. The cell is subwavelength in both outer media, so
+# that only the order 0 propagates, and the field is singular at the walls of the pillar
+# in p polarization, which makes these cells a stress test of the vectorial split step.
+#
+# The first pillar is straight, an ellipse of 150 × 300 nm invariant along z. The second
+# has the scalloped sidewall left by a Bosch etching process: its two diameters, 160 and
+# 340 nm at the mask, shrink with height by twice an indentation made of six circular
+# arcs, of sagitta 30 nm over a period of 120 nm.
+#
+# **References.** FMMAX, a rigorous coupled-wave analysis, treats the straight pillar as a
+# single layer, exactly along z, which is the ideal case of a modal method. It must
+# approximate the scalloped profile by a staircase of layers, and converges slowly with
+# their number because of the cusps of the profile. Converged references are expensive:
+# the paper uses 1605 Fourier terms for the straight pillar (31 min for 19 angles), and
+# 793 terms with 96 layers, corrected by an extrapolation in the number of layers, for the
+# scalloped one. Their Jones matrices at the angles used here are stored in
+# `pillars/pillars.toml`, and the errors below are measured against them. The notebook
+# also runs FMMAX itself, with fewer terms. FDTDX, a finite-difference time-domain solver,
+# is checked on the straight pillar at the end, since notebook 05 uses it as the
+# reference of the supercells.
+#
+# **Model.** vFPSS-S, the converged vectorial fixed point, solved by GMRES with deflated
+# restarting (GMRES-DR). The cut pixels take Kottke's anisotropic effective permittivity,
+# with the curvature correction of the paper. The number of slices follows from the
+# stiffness condition of the paper (stiffness value 0.6), and one plane in five is
+# stored. The reference index is 1.5 + 0.01i: the Rayleigh wavelength of the first orders
+# of the cell in the reference, a·Re(n0) = 0.9 µm, then lies 1.7 % below λ.
+#
+# **Times.** FMMAX runs on the CPU, pinned to as many logical cores as Julia has threads,
+# and FPSS solves one angle and polarization per thread (one at a time on the GPU). The
+# times printed here depend on the machine and on these choices, and only indicate
+# orders of magnitude; the paper compares the codes in controlled conditions. On a CPU
+# with 6 to 12 threads, the notebook takes a few minutes, mostly in FMMAX. FDTDX runs on
+# the GPU only, unless RUN_FDTDX is set to true below.
+
+const DEVICE = Symbol(get(ENV, "FPSS_DEVICE", "cpu"))   # :gpu: FPSS_DEVICE=gpu, see make_notebooks.jl
+const RUN_FDTDX = DEVICE === :gpu    # FDTDX on the CPU takes much longer
+
+using FPSS
+using CairoMakie
+using FFTW
+using LinearAlgebra
+include("common.jl")
+include(joinpath("pillars", "pillars.jl"))
+include(joinpath("pillars", "notebook.jl"))
+if DEVICE === :gpu
+    using CUDA
+end
+device = DEVICE === :gpu ? CUDA.cu : identity
+ntasks = DEVICE === :gpu ? 1 : Threads.nthreads()
+FFTW.set_num_threads(DEVICE === :gpu ? Threads.nthreads() : 1)
+set_theme!(fontsize = 15, Axis = (; titlefont = :regular))
+println("$(Threads.nthreads()) Julia threads, FPSS on $DEVICE")
+
+# ## The two pillars
+#
+# The cross-sections show the effective permittivity εyy that Kottke's smoothing gives to
+# each pixel, on a grid of 60 pixels: the pixels crossed by the wall take intermediate
+# values. The scalloped pillar is shown at its narrowest, in the middle of a scallop. The
+# right panel shows the half-widths of both pillars along their two axes as functions of
+# the height; the scallops of 30 nm are about one and a half pixels of 20 nm deep.
+
+straight, scalloped = pillar(:straight), pillar(:scalloped)
+structure_figure(straight, scalloped)
+
+# ## The straight pillar as it rotates
+#
+# The rotation of the pillar from 0 to 90°, in steps of 5°, computed by FMMAX with 401
+# Fourier terms and by vFPSS-S with 40 pixels per side (15 nm), in single precision and
+# with a tolerance of 10⁻⁴, the settings of use in the paper. The figure shows the power
+# and the phase of the co-polarized element Txx and of the cross-polarized element Tyx,
+# for an input polarized along x.
+
+const THETAS = collect(0.0:5.0:90.0)
+ref401 = fmmax_pillar(straight, THETAS, 400);
+
+#-
+
+num_rot = pillar_numerics(straight; Nx = 40)
+rotation = cached("pillars_rotation", (num_rot, THETAS)) do
+    solve_angles(straight, num_rot, deg2rad.(THETAS); device, ntasks)
+end
+rotation_figure(rotation, ref401)
+
+# The pillar behaves as a wave plate whose axes follow it, with a retardance
+# arg(Txx/Tyy) of about π/2 at θ = 0: a quarter-wave plate. The power converted to the
+# cross polarization is then about sin²(2θ)·sin²(Δ/2), at most one half at 45°. The two
+# codes agree on the curves. Over the 19 angles, the runs of the paper give
+# a largest difference of 2.0×10⁻² between vFPSS-S at 40 pixels and FMMAX at 401 terms, and
+# errors against the converged reference of 2.2×10⁻² for vFPSS-S and 9.3×10⁻³ for FMMAX.
+#
+# The rotated pillar is not exactly the rotated plate. If the cell turned with the pillar,
+# the Jones matrix would be Rot(θ)·T(0)·Rot(−θ); the cell stays fixed, however, and the
+# coupling between neighboring pillars changes with θ. The last line below measures this
+# departure, about 10⁻² in both codes.
+
+T_paper, unc_straight = paper_reference("straight_0", "straight_45")
+k045 = [findfirst(==(θ), THETAS) for θ in (0.0, 45.0)]
+@printf("vFPSS-S (40 pixels) against FMMAX (401 terms), 19 angles: max |ΔT| = %.1e\n",
+        jones_error(rotation.T, jones(ref401)))
+@printf("against the reference of the paper, 0 and 45°: vFPSS-S %.1e, FMMAX %.1e\n",
+        jones_error(rotation.T[k045, :, :], T_paper),
+        jones_error(jones(ref401)[k045, :, :], T_paper))
+plate(T, θs) = maximum(jones_error(T[k, :, :], rotate_jones(T[1, :, :], deg2rad(θ)))
+                       for (k, θ) in enumerate(θs))
+@printf("departure from the rotated plate: vFPSS-S %.1e, FMMAX %.1e\n",
+        plate(rotation.T, THETAS), plate(jones(ref401), THETAS))
+run_table([("vFPSS-S, 19 angles", num_rot, rotation)])
+
+# ## Convergence with the pixel
+#
+# At θ = 0 and 45°, vFPSS-S is computed with 20, 30, 40 and 60 pixels per side (30, 20,
+# 15 and 10 nm), with Kottke's smoothing, and with 20 and 40 pixels with the staircase,
+# which gives each pixel the material at its center. The tolerance is 10⁻⁵, in single
+# precision. FMMAX is computed with 401 and 793 terms. The errors are taken against the
+# reference of the paper, whose own uncertainty, about 10⁻³, is the gray band.
+
+const ANGLES = [0.0, 45.0]
+const GRIDS = [(20, :kottke), (30, :kottke), (40, :kottke), (60, :kottke),
+               (20, :staircase), (40, :staircase)]
+fmmax_runs = Dict(n => fmmax_pillar(straight, ANGLES, n) for n in (400, 800));
+
+#-
+
+convergence = cached("pillars_convergence", (GRIDS, ANGLES)) do
+    map(GRIDS) do (Nx, smoothing)
+        num = pillar_numerics(straight; Nx, smoothing, rtol = 1e-5)
+        (; Nx, smoothing, num,
+         res = solve_angles(straight, num, deg2rad.(ANGLES); device, ntasks))
+    end
+end
+rows = [(; c.Nx, c.smoothing, error = jones_error(c.res.T, T_paper)) for c in convergence]
+fmmax_errors = Dict(Int(only(f["num_terms"])) => jones_error(jones(f), T_paper)
+                    for f in values(fmmax_runs))
+convergence_figure(rows, fmmax_errors, unc_straight)
+
+# With Kottke's smoothing, the runs of the paper give errors of 1.3×10⁻¹, 6.8×10⁻², 1.5×10⁻²
+# and 1.2×10⁻² for 20, 30, 40 and 60 pixels. The decrease is irregular on coarse grids,
+# since the position of the rotating wall relative to the pixels changes with the angle;
+# the paper reaches 3.9×10⁻³ with 80 pixels and 2.1×10⁻³ with 120, close to the
+# uncertainty of the reference. FMMAX gives 9.3×10⁻³ with 401 terms and 2.3×10⁻³ with 793.
+#
+# The staircase does not converge: its errors are 6.5×10⁻¹ with 20 pixels and 2.5×10⁻¹
+# with 40, and stay at 0.25 with 60. A wall that moves by whole pixels as the pillar
+# turns cannot represent the singular field at the wall, and the effective permittivity
+# of the cut pixels is indispensable at this contrast.
+
+run_table([("vFPSS-S, $(c.Nx) px, $(c.smoothing)", c.num, c.res) for c in convergence])
+
+# ## The scalloped pillar
+#
+# For this pillar, FMMAX needs a staircase of L layers, each at the profile of its
+# mid-height. The scallops being periodic, the layers repeat from one scallop to the
+# next: FMMAX solves the eigenvalue problem of the distinct layers of one scallop only,
+# builds its scattering matrix and chains the six scallops by Redheffer star products,
+# which is its best case. vFPSS-S follows the continuous profile, with one cross-section
+# per slice, at no extra cost. Both codes are run at θ = 0, FMMAX with 401 terms and 24, 48
+# and 96 layers, and vFPSS-S with 30, 40 and 60 pixels per side, with the settings of use
+# (single precision, tolerance 10⁻⁴). The reference of the paper is uncertain to about
+# 5×10⁻³.
+
+const LAYERS = [24, 48, 96]
+fmmax_scallop = [L => fmmax_pillar(scalloped, [0.0], 400; layers = L, batch = 1)
+                 for L in LAYERS];
+
+#-
+
+scallop_runs = cached("pillars_scalloped", (30, 40, 60)) do
+    # A small solve first, so that the compilation stays out of the times
+    solve_angles(scalloped, pillar_numerics(scalloped; Nx = 12, nz = 16), [0.0]; device,
+                 ntasks)
+    [Nx => (num = pillar_numerics(scalloped; Nx),
+            res = solve_angles(scalloped, pillar_numerics(scalloped; Nx), [0.0]; device,
+                               ntasks)) for Nx in (30, 40, 60)]
+end
+T_scallop, unc_scallop = paper_reference("scalloped_0")
+points = vcat([(; code = "FMMAX, 401 terms", label = "L = $L", time = only(f["t_solve"]),
+                error = jones_error(jones(f), T_scallop)) for (L, f) in fmmax_scallop],
+              [(; code = "vFPSS-S", label = "$Nx px", time = s.res.wall,
+                error = jones_error(s.res.T, T_scallop)) for (Nx, s) in scallop_runs])
+cost_figure(points, unc_scallop)
+
+# In the runs of the paper, FMMAX with 401 terms gives errors of 4.9×10⁻², 1.6×10⁻² and
+# 8.0×10⁻³ with 24, 48 and 96 layers: its result changes by 3.2×10⁻², 1.0×10⁻² and
+# 3.4×10⁻³ each time the number of layers doubles, an order of only 1.6 in 1/L, set by the
+# cusps of the profile. vFPSS-S gives 4.1×10⁻², 2.0×10⁻² and 3.0×10⁻³ with 30, 40 and 60
+# pixels. Its cost does not depend on the profile, whereas that of FMMAX grows with the
+# number of layers; with a profile that does not repeat, such as a tapered wall, FMMAX
+# would also have to solve every layer, five times slower for 96 layers in the paper.
+# On the straight pillar, the comparison goes the other way, FMMAX being 1.5 to 2 times
+# faster at equal accuracy in the paper.
+
+jones_table(vcat(["reference of the paper" => T_scallop[1, :, :]],
+                 ["FMMAX, 401 terms, L = $L" => jones(f)[1, :, :]
+                  for (L, f) in fmmax_scallop],
+                 ["vFPSS-S, $Nx pixels" => s.res.T[1, :, :] for (Nx, s) in scallop_runs]))
+
+# ## FDTDX on the straight pillar
+#
+# Notebook 05 compares FPSS with FDTDX on supercells of 100 pillars, where no modal method
+# gives a reference. FDTDX is therefore checked first on the straight pillar, at θ = 0 and
+# 45°, with pixels of 20 and 15 nm. Its own subpixel smoothing gives each voxel a single
+# fill fraction for the three components of the field. The script of the paper instead
+# computes Kottke's tensor at the position of each component on the staggered Yee grid,
+# and writes it into the arrays of FDTDX with a symmetrized update of the off-diagonal
+# terms. Each angle and polarization is one time-domain run, stopped when the zero orders
+# have converged to 10⁻⁶, and normalized by a run in the bare substrate.
+
+if RUN_FDTDX
+    fdtdx_runs = [(Nx, eps) => fdtdx_pillar(straight, ANGLES, Nx; eps,
+                                            device = DEVICE === :gpu ? "gpu" : "cpu")
+                  for Nx in (30, 40) for eps in ("custom", "fdtdx")]
+    pixel(Nx) = 1e3 * straight.a / Nx
+    fdtdx_points = vcat([(; code = eps == "custom" ? "FDTDX, Kottke at the Yee positions" :
+                                   "FDTDX, its own smoothing", pixel = pixel(Nx),
+                          error = jones_error(jones(f), T_paper))
+                         for ((Nx, eps), f) in fdtdx_runs],
+                        [(; code = "vFPSS-S", pixel = pixel(c.Nx), error = r.error)
+                         for (c, r) in zip(convergence, rows) if c.smoothing === :kottke])
+    fdtdx_figure(fdtdx_points, unc_straight)
+end
+
+# In the runs of the paper, FDTDX with Kottke's tensor at the Yee positions gives errors
+# of 4.8×10⁻² at 20 nm and 3.8×10⁻² at 15 nm, and goes on converging (1.6×10⁻² at 10 nm,
+# 9.6×10⁻³ at 7.5 nm). With its own smoothing, the errors are 7.4×10⁻² and 6.9×10⁻², 1.5
+# to 2 times larger. At the same pixel, vFPSS-S is less accurate than FDTDX at 20 nm and
+# more accurate from 15 nm down. FDTDX with Kottke's tensor is thus a sound reference for
+# the supercells, at pixels of 20 nm or less.
+
+if RUN_FDTDX
+    for ((Nx, eps), f) in fdtdx_runs
+        @printf("FDTDX, %2d pixels, %-6s: max |ΔT| = %.1e, %.0f s for 4 runs\n", Nx, eps,
+                jones_error(jones(f), T_paper), only(f["t_solve"]))
+    end
+end
+
+# ## Summary
+#
+# On both unit cells, vFPSS-S converges toward the references of the paper as the pixel
+# is refined, provided that the cut pixels take Kottke's anisotropic effective
+# permittivity; the staircase does not converge. On the straight pillar, invariant along
+# z, FMMAX treats the pillar exactly along z with a single layer, and reaches a given
+# accuracy faster. On the scalloped pillar, FMMAX converges slowly with the number of
+# layers of its staircase, whereas vFPSS-S follows the continuous profile at a cost that
+# does not depend on it. FDTDX with Kottke's tensor at the Yee positions converges toward
+# the same reference, which validates it for the supercells of notebook 05.

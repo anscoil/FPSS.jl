@@ -3,7 +3,6 @@
 
 using CairoMakie
 using Printf
-using Serialization
 
 const COLORS = Makie.wong_colors()
 const POL_COLOR = Dict(:TE => COLORS[1], :TM => COLORS[2])
@@ -11,35 +10,6 @@ const POL_COLOR = Dict(:TE => COLORS[1], :TM => COLORS[2])
 # ---------------------------------------------------------------------------------------
 # Cache and reference
 # ---------------------------------------------------------------------------------------
-
-"""
-    cached(f, name, key; force = false)
-
-The results of `f()`, kept in data/grating_<name>.jls with the settings `key`: a later
-call with the same settings reads them back instead of computing them again.
-"""
-function cached(f, name, key; force::Bool = false)
-    path = joinpath(DATA, "grating_$name.jls")
-    text = repr((; key, format = 1))
-    stored_key = path * ".txt"
-    if !force && isfile(path) && isfile(stored_key) && read(stored_key, String) == text
-        stored = try
-            deserialize(path)
-        catch
-            nothing
-        end
-        if !isnothing(stored)
-            println("$name: results of an earlier run with the same settings")
-            return stored
-        end
-    end
-    t = @elapsed res = f()
-    @printf("%s: computed in %.1f s on %d threads\n", name, t, Threads.nthreads())
-    mkpath(DATA)
-    serialize(path, res)
-    write(stored_key, text)
-    res
-end
 
 """FMMAX on the wavelengths `lams` with the orders -N..N (references/grating_fmmax.py)."""
 function fmmax(lams, N; name)

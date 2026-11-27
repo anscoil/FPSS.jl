@@ -3,6 +3,8 @@
 # files into Julia arrays.
 using JSON
 using NPZ
+using Printf
+using Serialization
 
 const EXAMPLES = @__DIR__
 const DATA = joinpath(EXAMPLES, "data")
@@ -58,4 +60,33 @@ function mstm_status()
     exe = joinpath(ext, Sys.iswindows() ? "mstm.exe" : "mstm")
     tag = joinpath(ext, "mstm.build")
     (; exe, built = isfile(exe), tag = isfile(tag) ? strip(read(tag, String)) : nothing)
+end
+
+"""
+    cached(f, name, key; force = false)
+
+The results of `f()`, kept in data/<name>.jls with the settings `key`: a later call with
+the same settings reads them back instead of computing them again.
+"""
+function cached(f, name, key; force::Bool = false)
+    path = joinpath(DATA, "$name.jls")
+    text = repr((; key, format = 1))
+    stored_key = path * ".txt"
+    if !force && isfile(path) && isfile(stored_key) && read(stored_key, String) == text
+        stored = try
+            deserialize(path)
+        catch
+            nothing
+        end
+        if !isnothing(stored)
+            println("$name: results of an earlier run with the same settings")
+            return stored
+        end
+    end
+    t = @elapsed res = f()
+    @printf("%s: computed in %.1f s on %d threads\n", name, t, Threads.nthreads())
+    mkpath(DATA)
+    serialize(path, res)
+    write(stored_key, text)
+    res
 end

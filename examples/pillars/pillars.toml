@@ -1,0 +1,52 @@
+# Pillar unit cells of the paper (notebooks/pillars_z/straight_structure.toml and
+# scallop_structure.toml of the paper repository), lengths in µm. Square cell of side a
+# holding an elliptical pillar of amorphous silicon, base diameters Dx × Dy, height h, on
+# a glass substrate, in air; normal incidence from the substrate. The pillar turns by θ
+# in the fixed cell.
+
+[straight]
+a = 0.6
+Dx = 0.15
+Dy = 0.30
+h = 0.72
+n_post = 3.56
+n_sub = 1.452
+n_air = 1.0
+lam = 0.915
+
+[scalloped]
+# Sidewall left by a Bosch etching: both diameters shrink by twice an indentation made of
+# circular arcs of sagitta `depth` between cusps at offset + k·period
+a = 0.6
+Dx = 0.16
+Dy = 0.34
+h = 0.72
+n_post = 3.56
+n_sub = 1.452
+n_air = 1.0
+lam = 0.915
+depth = 0.03
+period = 0.12
+offset = 0.0
+
+[numerics]
+n0 = [1.5, 0.01]    # reference index: Rayleigh wavelength of the first orders a·Re(n0)
+                    # = 0.9 µm, 1.7 % below λ
+stiffness = 0.6     # nz from the stiffness condition of the paper
+step = 5            # one stored plane every 5 slices
+
+[fmmax]
+n_grid = 1000       # samples of ε per side of the cell for its Fourier coefficients
+
+[reference]
+# References of the paper, too costly for a notebook: zero-order Jones matrices T[out, in]
+# (power-normalized), column by column (xx, yx, xy, yy), as [re, im].
+# Straight pillar: FMMAX with 1605 Fourier terms (31 min for 19 angles), within about
+# 1e-3 of 3209 terms.
+straight_0 = [[0.9507245190, 0.2083575591], [-0.0000948058, -0.0000082151], [0.0000415304, -0.0000403339], [0.1957404058, -0.9750485066]]
+straight_45 = [[0.5699125876, -0.3866281374], [0.3822500457, 0.5903542504], [0.3823859600, 0.5903254688], [0.5698638828, -0.3867361005]]
+straight_uncertainty = 1e-3
+# Scalloped pillar: FMMAX with 793 terms and 96 layers, corrected to L → ∞ by the
+# Richardson extrapolation of the 401-term series (96 and 192 layers), within about 5e-3.
+scalloped_0 = [[0.7036525578, -0.6898192076], [0.0000262192, 0.0001385731], [0.0000054402, 0.0002453101], [-0.6457494248, -0.7528508509]]
+scalloped_uncertainty = 5e-3
