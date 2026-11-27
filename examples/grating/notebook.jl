@@ -98,25 +98,30 @@ function structure_figure()
 end
 
 """
-Reflectance of FMMAX (line) and FPSS (points), and the difference, in TE and TM. `res`
-holds the results of the vectorial model (and of the scalar one, not shown: it coincides
-with the vectorial TE).
+Reflectance of FMMAX (line) and FPSS (points), and the difference, in TE and TM: the
+vectorial model in both, the scalar one in TE (crosses), which solves the same problem.
 """
 function spectrum_figure(ref, res)
     fig = Figure(size = (1400, 760))
     for (j, pol) in enumerate((:TE, :TM))
-        s = select(res, :vectorial, pol)
-        lams, R = [r.λ for r in s], [r.R for r in s]
         across = pol === :TE ? "along" : "across"
         ax = Axis(fig[1, j]; title = "$pol (E $across the lines)", ylabel = "reflectance R")
-        lines!(ax, ref["lambdas"], ref["R_$pol"]; color = :black, linewidth = 1.5,
-               label = "FMMAX")
-        scatter!(ax, lams, R; color = POL_COLOR[pol], markersize = 8, label = "vFPSS-S")
-        axislegend(ax; position = :lt)
         ax2 = Axis(fig[2, j]; xlabel = "wavelength (µm)", ylabel = "|R − R_FMMAX|",
                    yscale = log10)
-        err = abs.(R .- reference_at(ref, pol, lams))
-        scatterlines!(ax2, lams, max.(err, 1e-7); color = POL_COLOR[pol], markersize = 6)
+        lines!(ax, ref["lambdas"], ref["R_$pol"]; color = :black, linewidth = 1.5,
+               label = "FMMAX")
+        models = pol === :TE ? ((:vectorial, :circle, 9), (:scalar, :xcross, 11)) :
+                 ((:vectorial, :circle, 9),)
+        for (model, marker, size) in models
+            s = select(res, model, pol)
+            lams, R = Float64[r.λ for r in s], Float64[r.R for r in s]
+            color = model === :scalar ? COLORS[3] : POL_COLOR[pol]
+            label = model === :scalar ? "sFPSS-S" : "vFPSS-S"
+            scatter!(ax, lams, R; color, marker, markersize = size, label)
+            err = abs.(R .- reference_at(ref, pol, lams))
+            scatter!(ax2, lams, max.(err, 1e-7); color, marker, markersize = size - 3)
+        end
+        axislegend(ax; position = :lt)
         ylims!(ax2, 1e-6, 1e-1)
         linkxaxes!(ax, ax2)
         hidexdecorations!(ax; grid = false)
@@ -125,17 +130,18 @@ function spectrum_figure(ref, res)
     fig
 end
 
-"""Reflectance near a resonance: FMMAX and FPSS on several grids."""
-function zoom_figure(ref, runs, pol)
+"""Reflectance near a resonance: FMMAX and one model of FPSS on several grids."""
+function zoom_figure(ref, runs, pol; model = :scalar)
     fig = Figure(size = (1000, 520))
     ax = Axis(fig[1, 1]; xlabel = "wavelength (µm)", ylabel = "reflectance R",
               title = "$pol resonance, 1 nm steps")
     lines!(ax, ref["lambdas"], ref["R_$pol"]; color = :black, linewidth = 2.5,
            label = "FMMAX")
+    name = model === :scalar ? "sFPSS-S" : "vFPSS-S"
     for (k, (Nx, res)) in enumerate(runs)
-        s = select(res, :vectorial, pol)
-        scatterlines!(ax, [r.λ for r in s], [r.R for r in s]; color = COLORS[k + 2],
-                      markersize = 6, label = "vFPSS-S, $Nx pixels")
+        s = select(res, model, pol)
+        scatterlines!(ax, Float64[r.λ for r in s], Float64[r.R for r in s];
+                      color = COLORS[k + 3], markersize = 6, label = "$name, $Nx pixels")
     end
     axislegend(ax; position = :lt)
     fig
@@ -182,61 +188,99 @@ function convergence_figure(table; guide = 1.7)
 end
 
 """
-Iterations against the left-hand side of the stiffness condition, one line per number of
-pixels, TM; TE in gray. Crosses: no convergence in itmax iterations. Red circles: GMRES
-declared convergence, but |R + T - 1| > 1e-3 (a wrong result).
+TM: (left) the GMRES iterations of every grid, pixels per period against slices, with
+the stiffness value s = κmax·Δz·max|ε − εg|/√(ε·εg) of the grid under it; (right) the
+same iterations against s, one line per number of pixels. Crosses: no convergence in
+`itmax` iterations. Red: GMRES declared convergence, but R + T differs from 1 by more
+than 10⁻³ (a wrong result).
 """
 function stiffness_figure(res; itmax)
-    fig = Figure(size = (900, 560))
-    ax = Axis(fig[1, 1]; xlabel = "κmax·Δz·max|ε − εg|/√(ε·εg)",
-              ylabel = "GMRES iterations", xscale = log10, yscale = log10,
-              yticks = [5, 10, 20, 50, 100, 300])
-    # Results are in a Vector{Any}: the points as Float64, and empty sets not drawn
+    tm = filter(r -> r.pol === :TM, res)
+    Nxs, nzs = sort(unique(r.g.Nx for r in tm)), sort(unique(r.g.nz for r in tm))
+    at(Nx, nz) = only(filter(r -> r.g.Nx == Nx && r.g.nz == nz, tm))
+    failed(r) = r.niter >= itmax
+    wrong(r) = !failed(r) && abs(r.R + r.T - 1) >= 1e-3
+    fig = Figure(size = (1450, 560))
+    ax = Axis(fig[1, 1]; xlabel = "slices nz", ylabel = "pixels per period Nx",
+              xticks = (1:length(nzs), string.(nzs)),
+              yticks = (1:length(Nxs), string.(Nxs)),
+              title = "TM: GMRES iterations (s under each number)")
+    its = Float64[at(Nx, nz).niter for nz in nzs, Nx in Nxs]
+    hm = heatmap!(ax, 1:length(nzs), 1:length(Nxs), log10.(its); colormap = :viridis,
+                  colorrange = (log10(20), log10(itmax)))
+    for (a, nz) in enumerate(nzs), (b, Nx) in enumerate(Nxs)
+        r = at(Nx, nz)
+        label = failed(r) ? "> $itmax" : wrong(r) ? "$(r.niter), wrong" : string(r.niter)
+        color = wrong(r) ? :red : failed(r) ? :black : :white
+        text!(ax, a, b + 0.12; text = label, color, align = (:center, :center),
+              fontsize = 15, font = :bold)
+        text!(ax, a, b - 0.22; text = @sprintf("s = %.2f", stiffness(r.g)), color,
+              align = (:center, :center), fontsize = 11)
+    end
+    Colorbar(fig[1, 2], hm; label = "log₁₀ iterations")
+    bx = Axis(fig[1, 3]; xlabel = "stiffness value s", ylabel = "GMRES iterations (TM)",
+              xscale = log10, yscale = log10, yticks = [20, 50, 100, 300],
+              title = "the same against s")
     points(s, y = r -> r.niter) = (Float64[stiffness(r.g) for r in s],
                                    Float64[y(r) for r in s])
-    te = filter(r -> r.pol === :TE, res)
-    scatter!(ax, points(te)...; color = :gray60, marker = :rect, markersize = 9,
-             label = "TE, every grid")
-    for (k, Nx) in enumerate(sort(unique(r.g.Nx for r in res)))
-        tm = sort(filter(r -> r.pol === :TM && r.g.Nx == Nx, res); by = r -> stiffness(r.g))
-        ok = filter(r -> r.niter < itmax && abs(r.R + r.T - 1) < 1e-3, tm)
-        isempty(ok) || scatterlines!(ax, points(ok)...; color = COLORS[k], markersize = 10,
-                                     label = "TM, $Nx pixels")
-        failed = filter(r -> r.niter >= itmax, tm)
-        isempty(failed) || scatter!(ax, points(failed, r -> itmax)...; color = COLORS[k],
-                                    marker = :xcross, markersize = 16)
-        wrong = filter(r -> r.niter < itmax && abs(r.R + r.T - 1) >= 1e-3, tm)
-        isempty(wrong) || scatter!(ax, points(wrong)...; color = :transparent,
-                                   strokecolor = :red, strokewidth = 2, markersize = 18)
+    handles, labels = Any[], String[]
+    for (k, Nx) in enumerate(Nxs)
+        line = sort(filter(r -> r.g.Nx == Nx, tm); by = r -> stiffness(r.g))
+        ok = filter(r -> !failed(r) && !wrong(r), line)
+        if !isempty(ok)
+            push!(handles, scatterlines!(bx, points(ok)...; color = COLORS[k],
+                                         markersize = 10))
+            push!(labels, "$Nx pixels")
+        end
+        f = filter(failed, line)
+        isempty(f) || scatter!(bx, points(f, r -> itmax)...; color = COLORS[k],
+                               marker = :xcross, markersize = 16)
+        w = filter(wrong, line)
+        isempty(w) || scatter!(bx, points(w)...; color = :red, marker = :diamond,
+                               markersize = 14)
     end
-    vlines!(ax, [1]; color = :gray, linestyle = :dot)
-    Legend(fig[1, 2], ax)
+    vlines!(bx, [1]; color = :gray, linestyle = :dot)
+    push!(handles, MarkerElement(marker = :xcross, color = :gray30, markersize = 16),
+          MarkerElement(marker = :diamond, color = :red, markersize = 14))
+    push!(labels, "no convergence in $itmax iterations", "declared converged, wrong result")
+    Legend(fig[1, 4], handles, labels)
     fig
 end
 
-"""Iterations against the real part of the reference index, and against max ρ² in TM."""
+"""
+(left) GMRES iterations against the real part of the reference index n0, TE and TM;
+(right) the quasi-static reflection ρ² = ((ε − εg)/(ε + εg))² between each material of
+the grating and the reference, εg = Re(n0)², and the largest of the two.
+"""
 function gauge_figure(res; itmax)
-    fig = Figure(size = (1300, 500))
+    fig = Figure(size = (1400, 520))
     ax = Axis(fig[1, 1]; xlabel = "Re(n0)", ylabel = "GMRES iterations", yscale = log10,
               yticks = [5, 10, 20, 50, 100, 300], title = "iterations against the gauge")
     for pol in (:TE, :TM)
         s = sort(filter(r -> r.pol === pol, res); by = r -> real(r.g.n0))
-        scatterlines!(ax, [real(r.g.n0) for r in s], [r.niter for r in s];
+        scatterlines!(ax, Float64[real(r.g.n0) for r in s], Float64[r.niter for r in s];
                       color = POL_COLOR[pol], markersize = 10, label = string(pol))
     end
-    vlines!(ax, [sqrt(ST["n1"] * ST["n2"])]; color = :gray, linestyle = :dash,
-            label = "√(n1·n2)")
+    n_opt = sqrt(ST["n1"] * ST["n2"])
+    vlines!(ax, [n_opt]; color = :gray, linestyle = :dash)
+    hlines!(ax, [itmax]; color = :gray70, linestyle = :dot)
+    text!(ax, 1.05, itmax; text = "not converged", align = (:left, :bottom), fontsize = 12,
+          color = :gray40)
     axislegend(ax; position = :ct)
-    bx = Axis(fig[1, 2]; xlabel = "max ((ε − εg)/(ε + εg))² over the materials",
-              ylabel = "GMRES iterations (TM)", yscale = log10,
-              yticks = [20, 50, 100, 300], title = "TM: the quasi-static reflection")
-    tm = filter(r -> r.pol === :TM, res)
-    scatter!(bx, [quasi_static_reflection(r.g) for r in tm], [r.niter for r in tm];
-             color = POL_COLOR[:TM], markersize = 12)
-    for r in tm
-        text!(bx, quasi_static_reflection(r.g), r.niter;
-              text = @sprintf(" %.2f", real(r.g.n0)), fontsize = 11, align = (:left, :center))
-    end
+    bx = Axis(fig[1, 2]; xlabel = "Re(n0)", ylabel = "ρ²",
+              title = "quasi-static reflection between a material and the reference")
+    n = range(1.0, 3.8; length = 300)
+    ρ2(e, n) = ((e - n^2) / (e + n^2))^2
+    e1, e2 = ST["n1"]^2, ST["n2"]^2
+    lines!(bx, n, ρ2.(e1, n); color = COLORS[3], label = "air (grooves), n = $(ST["n1"])")
+    lines!(bx, n, ρ2.(e2, n); color = COLORS[4], label = "lines, n = $(ST["n2"])")
+    lines!(bx, n, max.(ρ2.(e1, n), ρ2.(e2, n)); color = :black, linewidth = 3,
+           linestyle = :dash, label = "largest of the two")
+    vlines!(bx, [n_opt]; color = :gray, linestyle = :dash)
+    text!(bx, n_opt, 0.95; text = @sprintf(" √(n1·n2) = %.2f", n_opt), fontsize = 13,
+          align = (:left, :top))
+    ylims!(bx, 0, 1)
+    axislegend(bx; position = :rc)
     fig
 end
 
@@ -281,7 +325,7 @@ end
 function spectrum_table(ref, res)
     @printf("%-14s %10s %10s %12s %12s %8s\n", "model", "RMS ΔR", "max |ΔR|",
             "max|R+T-1|", "iterations", "time")
-    for (model, pol) in ((:vectorial, :TE), (:vectorial, :TM), (:scalar, :TE))
+    for (model, pol) in ((:scalar, :TE), (:vectorial, :TE), (:vectorial, :TM))
         s = select(res, model, pol)
         err = [r.R for r in s] .- reference_at(ref, pol, [r.λ for r in s])
         its = sort([r.niter for r in s])
@@ -291,8 +335,9 @@ function spectrum_table(ref, res)
                 sum(r -> r.time, s))
     end
     sv, vv = select(res, :scalar, :TE), select(res, :vectorial, :TE)
-    @printf("scalar against vectorial TE: max |ΔR| = %.1e\n",
-            maximum(abs(a.R - b.R) for (a, b) in zip(sv, vv)))
+    @printf("TE, sFPSS-S against vFPSS-S: max |ΔR| = %.1e, time ratio %.2f\n",
+            maximum(abs(a.R - b.R) for (a, b) in zip(sv, vv)),
+            sum(r -> r.time, sv) / sum(r -> r.time, vv))
 end
 
 """Position of the largest sample, refined by a parabola through it and its neighbors."""
@@ -304,11 +349,11 @@ end
 
 """Position of the resonance for FMMAX and each grid (printed with its shift in nm), as a
 Dict: :FMMAX and the numbers of pixels."""
-function peak_table(ref, runs, pol)
+function peak_table(ref, runs, pol; model = :scalar)
     peaks = Dict{Any, Float64}(:FMMAX => peak_position(ref["lambdas"], ref["R_$pol"]))
     @printf("FMMAX: peak at %.4f µm\n", peaks[:FMMAX])
     for (Nx, res) in runs
-        s = select(res, :vectorial, pol)
+        s = select(res, model, pol)
         peaks[Nx] = peak_position([r.λ for r in s], [r.R for r in s])
         @printf("%3d pixels: peak at %.4f µm, shift %+.2f nm\n", Nx, peaks[Nx],
                 1e3 * (peaks[Nx] - peaks[:FMMAX]))

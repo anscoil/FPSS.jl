@@ -11,10 +11,19 @@
 # **Reference.** FMMAX, rigorous coupled-wave analysis, exact along z for a layer
 # invariant in z, with Li's factorization rules for the field normal to the walls.
 #
-# **Model.** vFPSS-S, the converged fixed point of the vectorial split step (GMRES), with
-# the symmetric (Strang) splitting. The grating is invariant along y: one row of pixels,
-# and in TE (E along the lines) the scalar model sFPSS-S solves exactly the same discrete
-# problem as the vectorial one.
+# **Models.** The converged fixed points of FPSS (GMRES), with the symmetric (Strang)
+# splitting:
+#
+# | model | what it computes |
+# | --- | --- |
+# | sFPSS-S | scalar split step: TE only, where it is exact for this grating |
+# | vFPSS-S | vectorial split step: TE and TM |
+#
+# The grating is invariant along y (one row of pixels). In TE, E is along the lines, has
+# no z component, and the scalar wave equation is exact: sFPSS-S then solves the same
+# discrete problem as vFPSS-S, in about half the time. In TM, E crosses the walls and only
+# the vectorial model applies. The sections on the convergence use the vectorial model in
+# both polarizations, to compare them.
 #
 # **Content.**
 # 1. The spectrum in TE and TM against FMMAX, and a zoom on a resonance.
@@ -73,21 +82,23 @@ spectrum_figure(ref, spectrum)
 # small shift of a peak makes a large difference of R. The energy balance R + T = 1 holds
 # to 10⁻⁴ (the imaginary part of the reference index costs a little energy, an error of
 # the splitting that decreases as Δz²). GMRES takes 9 iterations in TE (17 at most), 29
-# in TM (38 at most). The scalar and vectorial TE agree to the tolerance of the solver.
+# in TM (38 at most). In TE, sFPSS-S and vFPSS-S agree to the tolerance of the solver
+# (about 10⁻⁹), with the same iterations, and sFPSS-S takes about half the time.
 
 spectrum_table(ref, spectrum)
 
 # ### Zoom on a resonance
 #
-# The TE resonance near 1.76 µm, with 1 nm steps, for 40, 80 and 160 pixels per period.
+# The TE resonance near 1.76 µm, with 1 nm steps, for 40, 80 and 160 pixels per period,
+# with sFPSS-S.
 # Its width is a few nanometers: the error of R on its flanks measures how far the peak
 # is from that of FMMAX, which decreases as the grid is refined (about 0.01 nm with 160
 # pixels in the paper).
 
 const LAMS_ZOOM = filter(λ -> 1.7305 <= λ <= 1.7805, scan_lambdas(1))
 ref_zoom = fmmax(LAMS_ZOOM, 40; name = "zoom")
-zoom = cached("zoom", (LAMS_ZOOM, 40, 80, 160)) do
-    [Nx => solve_all([(λ, :vectorial, :TE, grid(; Nx)) for λ in LAMS_ZOOM])
+zoom = cached("zoom", (LAMS_ZOOM, :scalar, 40, 80, 160)) do
+    [Nx => solve_all([(λ, :scalar, :TE, grid(; Nx)) for λ in LAMS_ZOOM])
      for Nx in (40, 80, 160)]
 end
 zoom_figure(ref_zoom, zoom, :TE)
@@ -154,15 +165,28 @@ convergence_figure(conv_table)
 #
 # ### Stiffness: the slice thickness in TM
 #
-# In TM, the transverse orders of high kx are nearly static, and the shears of the split
-# step act on them with a strength κmax·Δz·|ε − εg|/√(ε·εg), κmax = π/Δx the largest
-# transverse wavevector of the grid, εg = Re(n0)² the permittivity of the reference. When
-# this quantity, the left-hand side of the stiffness condition of the paper, exceeds about
-# one, the round trip has eigenvalues of modulus above one and the solver fails, as an
-# explicit integrator beyond its stability limit. It is a condition of the Courant type on
-# Δz/Δx, not on the accuracy. TE is not concerned (the kick of an s-polarized order
-# decreases with kx), nor the scalar model. One wavelength, 1.3025 µm, off resonance (the
-# iterations hardly depend on λ); 20 grids, at most 300 iterations.
+# **The question.** For a given pixel size, how thin must the slices be for the solver to
+# converge? For each grid, Nx pixels per period and nz slices over the 0.1 µm of the
+# layer, we count the GMRES iterations, up to 300, at one wavelength, 1.3025 µm, off
+# resonance (the counts hardly depend on λ).
+#
+# **What to expect.** A split step alternates a propagation in the reference medium and a
+# kick by ε − εg. In TM, the transverse orders of large kx are nearly static, and the kick
+# acts on them with a strength that does not decrease with kx; over one slice it is about
+#
+#     s = κmax·Δz·max|ε − εg|/√(ε·εg),
+#
+# κmax = π/Δx the largest transverse wavevector of the grid, Δz = h/nz, εg = Re(n0)² the
+# permittivity of the reference, the maximum over the materials. It is the left-hand side
+# of the stiffness condition of the paper. When s exceeds about one, the round trip
+# amplifies these orders and the solver fails, as an explicit integrator beyond its
+# stability limit: a condition of the Courant type on Δz/Δx, not on the accuracy. Here
+# s = 0.50·Nx/nz: the grids with the same ratio Nx/nz have the same s. TE is not concerned
+# (the kick of an s-polarized order decreases as 1/kx), nor the scalar model.
+#
+# **The figure.** Left: the TM iterations of each grid, with its value of s. Right: the
+# same iterations against s, one line per Nx; the grids of different Nx fall on one curve,
+# as the condition predicts.
 
 const LAM_S = 1.3025
 const NZS = [15, 30, 60, 120, 240]
@@ -172,25 +196,47 @@ stiff = cached("stiffness", (LAM_S, NXS, NZS)) do
 end
 stiffness_figure(stiff; itmax = 300)
 
-# Expected: TE 8 or 9 iterations on every grid. In TM, 22 to 48 iterations up to 0.67,
-# whatever the number of pixels, and no convergence in 300 iterations from 1.34 on
-# (crosses).
-# One case is worse than a failure: 160 pixels and 15 slices (the largest value, about
-# 5), where GMRES declares convergence after 2 iterations on a result with R + T − 1 of
-# about 2.4 (red circle). Refining Nx at fixed nz degrades the convergence: the slices
-# must follow the pixels.
+# Expected: in TM, 22 to 48 iterations up to s = 0.67, whatever Nx, and no convergence in
+# 300 iterations from s = 1.34 on. Along a row of the map (fixed Nx), more slices lower s
+# and the iterations; along a column (fixed nz), more pixels raise them: the slices must
+# follow the pixels. One case is worse than a failure: 160 pixels and 15 slices
+# (s = 5.4), where GMRES stops after 2 iterations and declares convergence on a result
+# with R + T − 1 of about 2.4 (in red): the round trip amplifies so much that the residual
+# that GMRES computes no longer means anything. In TE, 8 or 9 iterations on every grid:
 
-iteration_table(stiff, :TM; itmax = 300)
+iteration_table(stiff, :TE; itmax = 300)
 
 # ### The gauge: the reference index
 #
-# The same wavelength, 40 pixels and 80 slices (stiffness below 0.62 for every gauge),
-# and reference indices from 1 (the air) to 3.8 (the lines), with Im(n0) = 0.05. In TM,
-# the error components that are smooth in z make each pass quasi-static, and a round trip
-# returns them multiplied by about ρ², ρ = (ε − εg)/(ε + εg) the quasi-static Fresnel
-# reflection between a material and the reference: the iterations grow with the largest
-# ρ² over the materials, which is smallest at εg = √(ε1·ε2), that is n0 = √(n1·n2). In TE,
-# ρ vanishes for the high orders (equal admittances), and the gauge matters little.
+# **What the gauge is.** In every slice, the split step splits the field into forward
+# and backward plane waves of a homogeneous reference medium of index n0, the gauge. The
+# exact solution does not depend on it, but the convergence does.
+#
+# **Why √(n1·n2).** Consider an error component that varies slowly along z, the slowest
+# to die out. On it, the passes act quasi-statically, and each material of the layer
+# looks, to the plane waves of the reference, like an interface with the reference: a
+# round trip returns the component multiplied by about ρ², where
+#
+#     ρ = (ε − εg)/(ε + εg)
+#
+# is the reflection coefficient, at an interface between the material ε and the reference
+# εg, of a p-polarized wave of large kx (the quasi-static limit of the Fresnel coefficient).
+# The closer ρ² comes to one, the slower the convergence. A reference close to one
+# material is far from the other (right panel): the larger of the two ρ² is smallest where
+# they are equal, ε1/εg = εg/ε2, that is εg = √(ε1·ε2), n0 = √(n1·n2) = 1.95. The
+# reference then sits halfway between the extreme materials on a logarithmic scale, as
+# the index √(n1·n2) of an antireflection layer splits a mismatch into two equal ones.
+# Only the extreme indices count. In TE, ρ tends to zero for large kx (the admittances of
+# s-polarized waves become equal in every medium), and the gauge matters little.
+#
+# This is the effect that dominates on this thin layer. In thick layers (the pillars of
+# the next notebook), the orders whose nature differs between the reference and a
+# material, propagating in one and evanescent in the other, add another constraint; the
+# grazing case below is one of them.
+#
+# **The runs.** The same wavelength, 40 pixels and 80 slices (s below 0.62 for every
+# gauge, so that the stiffness stays out of the way), Re(n0) from 1 (the air) to 3.8 (the
+# lines), Im(n0) = 0.05.
 
 const RE_N0 = [1.0, 1.2, 1.4, 1.6, 1.8, 1.95, 2.2, 2.6, 3.0, 3.4, 3.8]
 gauge = cached("gauge", (LAM_S, RE_N0)) do
@@ -200,11 +246,12 @@ gauge = cached("gauge", (LAM_S, RE_N0)) do
 end
 gauge_figure(gauge; itmax = 300)
 
-# Expected: TE 7 to 11 iterations. TM 26 iterations at 1.95, 30 at 1.8 and 2.2, 53 at
-# 1.4, 41 at 2.6, about 100 at 1.2 and 3.4, no convergence at 1.0 and 3.8 (ρ² = 0.76, the
-# air or the lines as reference). The ranking follows ρ², not its value: in the grating,
-# the slowest eigenvalue comes closer to one than ρ², probably because of the singular
-# fields at the walls.
+# Expected: TE 7 to 11 iterations whatever the gauge. TM 26 iterations at 1.95, 30 at 1.8
+# and 2.2, 53 at 1.4, 41 at 2.6, about 100 at 1.2 and 3.4, no convergence at 1.0 and 3.8
+# (the air or the lines as reference, ρ² = 0.76): the iterations rise with the larger ρ²,
+# in the same order. Not in proportion, however: in the grating, the slowest eigenvalue of
+# the round trip comes closer to one than ρ² (0.996 against 0.76 with n0 = 1), probably
+# because of the singular fields at the walls, not analyzed further.
 
 # ### A grazing order in a real reference
 #
