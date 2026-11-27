@@ -1,0 +1,56 @@
+# Supercells of scalloped pillars (notebook 05): the pillar of pillars/pillars.toml
+# ([scalloped]), m × m copies of its 0.6 µm cell in a periodic supercell, normal incidence
+# from the substrate, x and y inputs.
+
+[layouts]
+# Angle set: k·180°/n_angles, k = 0 .. n_angles - 1. Copy k = (j - 1)·m + i of the
+# supercell (x fastest) holds the pillar turned by the angle of its index.
+n_angles = 10
+# Diagonal layout: index (i + j - 2) mod m, a geometric-phase deflector along the
+# diagonal (for m = 10, the angle set above). Random layout (m = 10): the indices below,
+# drawn once by numpy.random.default_rng(2026).integers(0, 10, 100) in the paper.
+random_index = [8, 1, 0, 6, 3, 4, 0, 3, 6, 3, 8, 7, 7, 9, 7, 1, 8, 6, 0, 2, 1, 9, 7, 9, 2,
+                6, 6, 7, 1, 5, 6, 8, 6, 4, 4, 3, 1, 2, 1, 2, 8, 5, 0, 4, 2, 6, 8, 0, 4, 4,
+                9, 3, 1, 1, 4, 5, 3, 4, 6, 2, 9, 2, 9, 8, 9, 7, 5, 6, 2, 3, 4, 9, 7, 5, 5,
+                4, 4, 9, 0, 3, 4, 6, 4, 3, 0, 2, 1, 7, 4, 2, 5, 4, 4, 5, 6, 1, 1, 7, 9, 5]
+
+[fpss]
+# Settings of the paper: pixels per cell, slices and storage step (nz a multiple of the 12
+# half-periods of the scallops, so that every scallop is sampled at the same heights),
+# for each resolution [Nx_cell, nz, step]
+nz_step = [[30, 456, 5], [40, 600, 6], [24, 360, 4], [20, 300, 3]]
+# Reference index Re(n0) + i·Im(n0): Re(n0) = 1.4 keeps the closest order of the 6 µm cell
+# 0.43 % away from grazing incidence; Im(n0) = 0.1 damps the slow modes of these orders
+re_n0 = 1.4
+im_n0 = 0.1
+rtol = 1e-4
+# GMRES-DR(memory, deflation), basis stored in half precision; on a 12 GB GPU, (120, 80)
+# fits at 20 nm (m = 10), (40, 20) at 15 nm
+memory = 120
+deflation = 80
+itmax = 8000
+# Unit cells, solved on the CPU: GMRES-DR(40, 20) in single precision
+unit_memory = 40
+unit_deflation = 20
+
+[fdtdx]
+# FDTDX with Kottke's tensor at the Yee positions (notebook 04), stopped when the zero
+# orders change by less than dft_tol over a period, or after max_time_periods
+dft_tol = 1e-4
+max_time_periods = 100
+
+[gauge]
+# Imaginary parts of n0 compared on the diagonal supercell
+im = [0.01, 0.05, 0.1, 0.2]
+
+[relax]
+# Accuracy against time on the diagonal supercell: [Nx_cell, tolerance] for FPSS (rtol)
+# and FDTDX (dft_tol), at Im(n0) = 0.1; references at Nx_cell 40 (15 nm), with
+# GMRES-DR(40, 20) for FPSS (120 vectors do not fit on a 12 GB GPU there)
+fpss = [[30, 1e-4], [30, 1e-3], [24, 1e-4], [24, 1e-3], [20, 1e-3]]
+fdtdx = [[30, 1e-4], [30, 1e-3], [24, 1e-4], [24, 1e-3], [20, 1e-3]]
+reference_Nx_cell = 40
+
+[size]
+# Diagonal supercells of m × m copies, angle set k·180°/m (iterations against the area)
+m = [2, 5, 10]

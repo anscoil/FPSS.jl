@@ -1,0 +1,361 @@
+# # Supercells of scalloped pillars: FPSS against FDTDX
+#
+# A metasurface is usually designed in the locally periodic approximation: each pillar is
+# assumed to respond as it would in a periodic array of identical pillars, that is, as its
+# unit cell of notebook 04. In a real metasurface, however, the neighbors of a pillar are
+# turned differently, and they change its response. A supercell of many pillars measures
+# this change, and it is the natural test of an exact solver at the scale where modal
+# methods become impractical.
+#
+# The supercell holds 10 × 10 scalloped pillars of notebook 04, in a periodic cell of
+# 6 µm, lit from the substrate at normal incidence. Each pillar takes one of ten angles,
+# 0, 18, …, 162°, in two layouts. In the diagonal layout, the angle grows along the
+# diagonal, as in a geometric-phase deflector; in the random layout, it is drawn at random
+# from the same ten angles. Rotating a pillar by θ shifts the phase of circularly
+# polarized light by 2θ, the geometric phase that a metasurface uses to shape a wavefront.
+#
+# **Reference.** No modal method handles 100 scalloped pillars, and the comparison is
+# made with FDTDX, a finite-difference time-domain solver, which notebook 04 validated on
+# the unit cells, with Kottke's tensor written at the positions of the Yee grid. Neither
+# code is exact here: both have the discretization error of a grid of 20 nm, a few
+# percent on a Jones matrix. What they should share is the physics of the supercell.
+#
+# **Local Jones matrices.** To compare the codes pillar by pillar, the transmitted field
+# of the supercell is described by a pixelated model, one Jones matrix per pillar, uniform
+# over its cell. These 100 matrices are fitted by least squares to the 137 diffraction
+# orders that propagate in the air, in the norm of the transmitted power. The far field
+# does not determine every component of the model, for instance a checkerboard of cells,
+# whose orders are all evanescent; these components are taken from the unit cells, so
+# that the fit is the smallest change of the unit cells that reproduces the far field. The
+# deviation from the locally periodic approximation, D, is then the difference between
+# the fitted matrix of a pillar and that of its unit cell, both computed by the same code
+# on the same grid. Their discretization errors largely cancel in D, which is the
+# quantity that matters for the design of a metasurface.
+#
+# **Settings.** FPSS runs the vectorial split step with the converged fixed point
+# (vFPSS-S) on the GPU, in single precision, with 30 pixels per cell (20 nm) and 456
+# slices, one stored every five. The reference index is 1.4 + 0.1i: its real part keeps
+# the diffraction orders of the 6 µm cell away from grazing incidence (the closest is
+# 0.43 % from it), and its imaginary part damps the slowest modes of the solver, as the
+# section on the gauge shows. GMRES-DR stops at a relative residual of 10⁻⁴, with a
+# Krylov basis of 120 vectors stored in half precision, and its products replay a CUDA
+# graph of the round trip. FDTDX uses the same pixel of 20 nm and stops when the zero
+# orders change by less than 10⁻⁴ over a period.
+#
+# **Runs.** This notebook needs the GPU (`--gpu`): the diagonal supercell, the unit cells
+# and the small supercells of the size study are computed here, in about fifteen minutes
+# on the GPU of the paper (an RTX 4070 of 12 GB), and kept in `data/`. The random layout,
+# the study of the gauge and that of the relaxation take several hours; their results come
+# from the runs of the paper and are stored in `supercells/stored/`. With
+# COMPUTE_STORED = true, they are computed again and the stored files rewritten. Without
+# a GPU, the notebook reads every result from `supercells/stored/`.
+
+const DEVICE = Symbol(get(ENV, "FPSS_DEVICE", "cpu"))   # :gpu: FPSS_DEVICE=gpu, see make_notebooks.jl
+const LIVE = DEVICE === :gpu       # the runs of about fifteen minutes, computed here
+const COMPUTE_STORED = false       # true: also the stored runs (several hours, GPU)
+
+using FPSS
+using CairoMakie
+using FFTW
+using LinearAlgebra
+include("common.jl")
+include(joinpath("pillars", "pillars.jl"))
+include(joinpath("supercells", "supercells.jl"))
+include(joinpath("supercells", "notebook.jl"))
+if DEVICE === :gpu
+    using CUDA
+end
+device = DEVICE === :gpu ? CUDA.cu : identity
+release = DEVICE === :gpu ? () -> CUDA.reclaim() : () -> nothing
+FFTW.set_num_threads(1)
+BLAS.set_num_threads(1)
+ntasks = min(6, Threads.nthreads())
+set_theme!(fontsize = 15, Axis = (; titlefont = :regular))
+println("FPSS on the ", LIVE ? "GPU" : "CPU (stored results)", ", ",
+        Threads.nthreads(), " Julia threads")
+
+# The memory in use on the GPU after a solve, which includes the pool of CUDA.jl, is an
+# upper estimate of the peak.
+
+function gpu_memory()
+    DEVICE === :gpu || return NaN
+    for info in (() -> CUDA.memory_info(), () -> CUDA.Mem.info())
+        try
+            free, total = info()
+            return (total - free) / 2^30
+        catch
+        end
+    end
+    NaN
+end
+
+# ## The two layouts
+#
+# Each pillar is drawn by its cross-section at the mask, colored by its geometric phase
+# 2θ. In the diagonal layout, the phase makes two full turns along each row; the ten
+# pillars of a given angle lie on an antidiagonal and share the same neighbors. In the
+# random layout, every pillar has its own environment.
+
+p = pillar(:scalloped)
+layout_figure(p)
+
+# ## The unit cells
+#
+# The unit cells at the ten angles are the references of the locally periodic
+# approximation, and the prior of the fit. Each code computes them with its own settings
+# and grid: FPSS on the CPU, FDTDX on the GPU.
+
+const IM0 = SUPERCELLS["fpss"]["im_n0"]
+const DFT = SUPERCELLS["fdtdx"]["dft_tol"]
+unit = Dict("FPSS" => supercell_case(() -> fpss_unit(p; im = IM0, ntasks),
+                                     unit_fpss_name(30, IM0); compute = LIVE)["T"],
+            "FDTDX" => supercell_case(() -> fdtdx_unit(p), unit_fdtdx_name(30, DFT);
+                                      compute = LIVE)["T"])
+@printf("unit cells, FPSS against FDTDX: largest difference %.1e, RMS %.1e\n",
+        maximum(abs, unit["FPSS"] .- unit["FDTDX"]), rms(unit["FPSS"] .- unit["FDTDX"]))
+
+# The two codes differ by a few 10⁻² on the unit cells, the error of a grid of 20 nm
+# found in notebook 04. This difference is common to the unit cells and the supercell of
+# each code, and it largely cancels in D.
+
+# ## The diagonal supercell
+#
+# The supercell is first solved by FPSS, then by FDTDX, both on the GPU. The solve of
+# FPSS is compiled beforehand on a small supercell, so that the time excludes the
+# compilation.
+
+num = supercell_numerics()
+diagonal = Dict(
+    "FPSS" => supercell_case(fpss_name(:diagonal, 10, 30, IM0, num.rtol);
+                             compute = LIVE) do
+        warm_up_supercell(p, num; device, graph = true, release)
+        res = solve_supercell(p, num, :diagonal, 10; device, graph = true, release,
+                              gpu_memory)
+        summarize(res, p; unit = unit["FPSS"])
+    end,
+    "FDTDX" => supercell_case(fdtdx_name(:diagonal, 10, 30, DFT); compute = LIVE) do
+        summarize(fdtdx_supercell(p, :diagonal, 10), p; unit = unit["FDTDX"])
+    end)
+lpa_figure(diagonal, unit)
+
+# The figure shows, for an input polarized along x, the power that stays along x and the
+# power converted to y by each pillar of the supercell, against its angle, with the unit
+# cells as lines. The ten pillars of a given angle share the same environment in this
+# layout, and their markers overlap. In both codes, the pillars of the supercell depart
+# from their unit cells by a few percent of power, and they depart in the same way: the
+# markers of FPSS and FDTDX move together away from the lines of their own unit cells,
+# although these lines differ between the codes.
+
+# ## The random layout
+#
+# With neighbors of different orientations, every pillar has its own environment. This
+# run is stored.
+
+random = Dict(
+    "FPSS" => supercell_case(fpss_name(:random, 10, 30, IM0, num.rtol);
+                             compute = COMPUTE_STORED && LIVE, store = true) do
+        res = solve_supercell(p, num, :random, 10; device, graph = true, release,
+                              gpu_memory)
+        summarize(res, p; unit = unit["FPSS"])
+    end,
+    "FDTDX" => supercell_case(fdtdx_name(:random, 10, 30, DFT);
+                              compute = COMPUTE_STORED && LIVE, store = true) do
+        summarize(fdtdx_supercell(p, :random, 10), p; unit = unit["FDTDX"])
+    end)
+compared = [:diagonal => (diagonal["FPSS"], diagonal["FDTDX"]),
+            :random => (random["FPSS"], random["FDTDX"])]
+deviation_figure(compared)
+
+# Each point is one element of the deviation D, for one pillar, as computed by FPSS and
+# by FDTDX. In the diagonal layout, D reaches about 6×10⁻², and the two codes agree on it
+# pillar by pillar to a few 10⁻³, although their fitted Jones matrices differ by about
+# 5×10⁻². In the random layout, D is several times larger, up to about 0.5, and the two
+# codes again agree on it. The large deviations of the random layout are therefore
+# physical, not numerical: with neighbors of different orientations, the response of a
+# pillar is no longer that of its unit cell, and the locally periodic approximation fails
+# at this contrast.
+
+agreement_table(compared)
+
+# The table gives the root-mean-square deviation in each code, the difference between the
+# codes and their correlation, and the largest difference of the diffraction
+# efficiencies. The far field of the two codes agrees to between 1 and 2×10⁻² on every
+# order, in both layouts.
+
+efficiency_figure(compared)
+
+#-
+
+for (layout, (a, b)) in compared
+    @printf("%-8s power not explained by a pixelated model: FPSS %.2f %%, FDTDX %.2f %%\n",
+            layout, 100 * maximum(a["residual"]), 100 * maximum(b["residual"]))
+end
+
+# In the diagonal layout, the pixelated model reproduces the far field exactly: the fit
+# leaves no residual. In the random layout, about 1 % of the transmitted power cannot be
+# produced by any model with one Jones matrix per pillar, in both codes: the field
+# varies within the cells of the pillars, another sign that the approximation of
+# independent pillars breaks down.
+
+# ## Cost
+#
+# The times are those of the two solves, without compilation; the products are the
+# round trips of GMRES-DR for each input polarization. The memory of FPSS is that in use
+# on the GPU after the solve.
+
+cost_table(["diagonal, FPSS" => diagonal["FPSS"], "diagonal, FDTDX" => diagonal["FDTDX"],
+            "random, FPSS" => random["FPSS"], "random, FDTDX" => random["FDTDX"]])
+
+# On the diagonal layout, the two codes take about the same time, FPSS slightly less in
+# the runs of the paper. The unknown of FPSS holds 17 million complex numbers, and the
+# Krylov basis, rather than the field, sets its memory: about 10 GB with 120 vectors,
+# against 5.5 GB for FDTDX. With a basis of 40 vectors, FPSS needs the memory of FDTDX
+# for a third more time. On the random layout, GMRES-DR needs more than twice as many
+# products, and FDTDX, whose cost does not depend on the layout, is nearly three times
+# faster.
+
+# ## The gauge
+#
+# Why the imaginary part of the reference index? The supercell of 6 µm has many
+# diffraction orders, some of them close to grazing incidence in the reference medium.
+# These orders make slow modes of the round trip, on which GMRES-DR stagnates. A small
+# imaginary part of n0 damps them, at the price of a small error of the splitting, which
+# grows with it. The diagonal supercell is solved with four imaginary parts, the other
+# settings unchanged; apart from 0.1, the runs are stored.
+
+gauge = map(SUPERCELLS["gauge"]["im"]) do im0
+    im0 == IM0 && return im0 => diagonal["FPSS"]
+    compute = COMPUTE_STORED && LIVE
+    u = supercell_case(() -> fpss_unit(p; im = im0, ntasks), unit_fpss_name(30, im0);
+                       compute, store = true)["T"]
+    im0 => supercell_case(fpss_name(:diagonal, 10, 30, im0, num.rtol); compute,
+                          store = true) do
+        n = supercell_numerics(; im = im0)
+        res = solve_supercell(p, n, :diagonal, 10; device, graph = true, release,
+                              gpu_memory)
+        summarize(res, p; unit = u)
+    end
+end
+gauge_figure(gauge)
+
+# With Im(n0) = 0.01, the residual drops quickly by one decade, then stagnates: the next
+# two decades take some 500 and 1500 products. A larger imaginary part does not change the
+# first decade but shortens the stagnation, and the number of products falls from about
+# 2500 to about 600 at 0.1.
+
+base = last(first(gauge))
+@printf("%-12s %12s %9s %9s %14s %14s\n", "Im(n0)", "products", "time (s)", "|R+T-1|",
+        "RMS ΔD vs 0.01", "max Δη vs 0.01")
+for (im0, d) in gauge
+    @printf("%-12s %12s %9.0f %9.1e %14.1e %14.1e\n", fmt(im0),
+            @sprintf("%d, %d", d["products"]...), d["t_solve"], d["energy"],
+            rms(deviation(d) .- deviation(base)),
+            maximum(abs, d["eff_x"] .- base["eff_x"]))
+end
+
+# The price is a bias in the error of the splitting, visible in the energy balance, which
+# grows roughly in proportion to Im(n0). On D and on the efficiencies, it stays below
+# 10⁻³ up to Im(n0) = 0.1, ten times below the difference between the codes. The gauge
+# 0.1 divides the time by four at no measurable cost in accuracy.
+
+# ## The size of the supercell
+#
+# The number of products of GMRES-DR grows with the area of the supercell, whereas the
+# cost of FDTDX grows as the area at a fixed number of time steps. Diagonal supercells of
+# 2 × 2 and 5 × 5 copies, with the angle sets k·180°/m, are solved by both codes; the
+# 10 × 10 point is the diagonal supercell above.
+
+sizes = Dict("FPSS" => Dict{Int, Any}(10 => diagonal["FPSS"]),
+             "FDTDX" => Dict{Int, Any}(10 => diagonal["FDTDX"]))
+for m in (2, 5)
+    sizes["FPSS"][m] = supercell_case(fpss_name(:diagonal, m, 30, IM0, num.rtol);
+                                      compute = LIVE) do
+        res = solve_supercell(p, num, :diagonal, m; device, graph = true, release,
+                              gpu_memory)
+        summarize(res, p)
+    end
+    sizes["FDTDX"][m] = supercell_case(fdtdx_name(:diagonal, m, 30, DFT);
+                                       compute = LIVE) do
+        summarize(fdtdx_supercell(p, :diagonal, m), p)
+    end
+end
+size_figure(sizes["FPSS"], sizes["FDTDX"])
+
+# A unit cell takes about 40 products; the supercells of 2 × 2, 5 × 5 and 10 × 10 copies
+# take about 60, 220 and 600, a growth of roughly m^1.4 for m × m copies. This growth,
+# rather than the cost of a round trip, decides the comparison with FDTDX. FPSS is two to
+# three times faster on the small supercells, and the two codes cross near 10 × 10 copies
+# for this layout.
+
+# ## Accuracy against time
+#
+# The comparison at equal resolution does not tell which code reaches a given accuracy
+# first. Both codes are therefore run on the diagonal supercell with pixels of 20, 25 and
+# 30 nm, and with strict (10⁻⁴) and relaxed (10⁻³) tolerances: the relative residual of
+# GMRES-DR for FPSS, the change of the Fourier transforms over a period for FDTDX. The
+# errors are taken against the mean of the runs of the two codes at 15 nm, which agree
+# with each other to 3×10⁻³ on the efficiencies and 4×10⁻³ on D. Apart from the runs at
+# 20 nm with the strict tolerance, shown above, these runs are stored.
+
+function relax_run(code, Nx_cell, tol)
+    compute = COMPUTE_STORED && LIVE
+    if code == "FPSS"
+        Nx_cell == 30 && tol == num.rtol && return diagonal["FPSS"]
+        u = supercell_case(() -> fpss_unit(p; Nx_cell, im = IM0, ntasks),
+                           unit_fpss_name(Nx_cell, IM0); compute, store = true)["T"]
+        basis = Nx_cell == 40 ? (; memory = 40, deflation = 20) : (;)
+        n = supercell_numerics(; Nx_cell, rtol = tol, basis...)
+        supercell_case(fpss_name(:diagonal, 10, Nx_cell, IM0, tol); compute,
+                       store = true) do
+            res = solve_supercell(p, n, :diagonal, 10; device, graph = true, release,
+                                  gpu_memory)
+            summarize(res, p; unit = u)
+        end
+    else
+        Nx_cell == 30 && tol == DFT && return diagonal["FDTDX"]
+        u = supercell_case(() -> fdtdx_unit(p; Nx_cell), unit_fdtdx_name(Nx_cell, DFT);
+                           compute, store = true)["T"]
+        supercell_case(fdtdx_name(:diagonal, 10, Nx_cell, tol); compute, store = true) do
+            summarize(fdtdx_supercell(p, :diagonal, 10; Nx_cell, dft_tol = tol), p;
+                      unit = u)
+        end
+    end
+end
+
+rx = SUPERCELLS["relax"]
+n_ref = rx["reference_Nx_cell"]
+refs = [relax_run("FPSS", n_ref, num.rtol), relax_run("FDTDX", n_ref, DFT)]
+η_ref = (refs[1]["eff_x"] .+ refs[2]["eff_x"]) ./ 2
+D_ref = (deviation(refs[1]) .+ deviation(refs[2])) ./ 2
+points = [begin
+              d = relax_run(code, Nx_cell, tol)
+              (; code, pixel = round(Int, 1e3 * p.a / Nx_cell), strict = tol < 5e-4,
+               time = d["t_solve"], η = maximum(abs, d["eff_x"] .- η_ref),
+               D = rms(deviation(d) .- D_ref))
+          end
+          for (code, runs) in (("FPSS", rx["fpss"]), ("FDTDX", rx["fdtdx"]))
+          for (Nx_cell, tol) in runs]
+relax_figure(points)
+
+# With the strict tolerances, the two codes fall on the same curves for both quantities.
+# With relaxed tolerances, FDTDX reaches a given error on the efficiencies faster, by a
+# factor of up to two: 3×10⁻² in about 30 s with pixels of 30 nm, against about 50 s for
+# FPSS. On D, the order is reversed: FPSS reaches 10⁻² in about 50 s with pixels of 30 nm,
+# an error that FDTDX reaches in 80 to 140 s with pixels of 25 nm. A relative residual of
+# 10⁻³ suffices for the efficiencies, in 40 % less time, but it raises the error on D, a
+# difference between two solutions, by more than half.
+
+# ## Summary
+#
+# On supercells of 10 × 10 scalloped pillars, FPSS and FDTDX, two methods with nothing in
+# common, agree on what matters for design: the deviation of each pillar from its unit
+# cell, to a few 10⁻³ in the diagonal layout, while their Jones matrices differ by a few
+# percent, the error of a grid of 20 nm common to the supercell and the unit cells. Both
+# show that the locally periodic approximation holds to a few percent when neighbors
+# vary smoothly, as in a deflector, and fails when they are disordered.
+#
+# On the GPU, the two codes cost about the same on this supercell. FPSS is faster on
+# smaller supercells and on the deviation from the locally periodic approximation at a
+# given accuracy, FDTDX on disordered layouts and on the efficiencies with relaxed
+# tolerances. The imaginary part of the reference index is what makes FPSS competitive
+# here: it divides the number of products by four, at no measurable cost in accuracy.
