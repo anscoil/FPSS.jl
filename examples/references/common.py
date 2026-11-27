@@ -20,7 +20,9 @@ def cli():
 def select_jax_device(device):
     """JAX on the CPU (default) or the GPU, before jax is imported; on the GPU, memory is
     allocated as needed (by default JAX takes 75% of it at start)."""
-    os.environ["JAX_PLATFORMS"] = "cuda" if device == "gpu" else "cpu"
+    # The CPU stays available on the GPU: FDTDX runs host callbacks (jax.debug.callback)
+    # that need a CPU device; the first platform listed is the default one
+    os.environ["JAX_PLATFORMS"] = "cuda,cpu" if device == "gpu" else "cpu"
     os.environ.setdefault("XLA_PYTHON_CLIENT_PREALLOCATE", "false")
 
 
