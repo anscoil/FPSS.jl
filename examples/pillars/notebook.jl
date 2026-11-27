@@ -267,11 +267,10 @@ pixels of FPSS); gray band: estimated error of the reference itself.
 """
 function cost_figure(points, uncertainty; title = "scalloped pillar, θ = 0")
     fig = Figure(size = (900, 540))
-    tmin = minimum(q.time for q in points) / 2
-    tmax = maximum(q.time for q in points) * 2
-    ax = Axis(fig[1, 1]; xlabel = "time (s)", ylabel = "max |T − T_ref|",
-              xscale = log10, yscale = log10, xticks = time_ticks(tmin, tmax), title)
-    band!(ax, [tmin, tmax], [1e-5, 1e-5], [uncertainty, uncertainty];
+    tmax = maximum(q.time for q in points) * 1.15
+    ax = Axis(fig[1, 1]; xlabel = "time (s), both on the CPU", ylabel = "max |T − T_ref|",
+              yscale = log10, title)
+    band!(ax, [0.0, tmax], [1e-5, 1e-5], [uncertainty, uncertainty];
           color = (:gray, 0.2), label = "error of the reference itself")
     for (k, code) in enumerate(unique(q.code for q in points))
         s = sort(filter(q -> q.code == code, points); by = q -> q.time)
@@ -282,7 +281,7 @@ function cost_figure(points, uncertainty; title = "scalloped pillar, θ = 0")
                   align = (:left, :center), color = COLORS[k])
         end
     end
-    xlims!(ax, tmin, tmax)
+    xlims!(ax, 0, tmax)
     ylims!(ax, uncertainty / 5, max(1e-1, 2maximum(q.error for q in points)))
     axislegend(ax; position = :lb)
     fig
@@ -290,12 +289,6 @@ end
 
 """Tick values and plain labels (no powers of ten) for the values v of a log axis."""
 plain_ticks(v) = (v, [isinteger(x) ? string(Int(x)) : string(x) for x in v])
-
-"""Ticks 1, 2, 5, 10, 20, 50, ... between lo and hi, for a logarithmic axis of times."""
-function time_ticks(lo, hi)
-    v = [m * 10.0^e for e in floor(Int, log10(lo)):ceil(Int, log10(hi)) for m in (1, 2, 5)]
-    plain_ticks(filter(x -> lo <= x <= hi, v))
-end
 
 """
 Validation of FDTDX on the straight pillar: error against the pixel size for FDTDX

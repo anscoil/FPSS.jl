@@ -193,6 +193,19 @@ convergence_figure(rows, fmmax_errors, unc_straight)
 
 run_table([("vFPSS-S, $(c.Nx) px, $(c.smoothing)", c.num, c.res) for c in convergence])
 
+# The same runs as error against time, for FMMAX and vFPSS-S with Kottke's smoothing, both
+# on the CPU. Two angles give vFPSS-S only four solves, so it then uses at most four
+# threads, whereas FMMAX uses all the cores given to it in each eigensolve: the comparison
+# of the 19 angles above, which gives both codes as many solves as there are threads, is
+# fairer.
+
+cost_figure(vcat([(; code = "FMMAX", label = "$(Int(only(f["num_terms"]))) terms",
+                   time = only(f["t_solve"]), error = jones_error(jones(f), T_paper))
+                  for f in values(fmmax_runs)],
+                 [(; code = "vFPSS-S", label = "$(c.Nx) px", time = c.res.wall, r.error)
+                  for (c, r) in zip(convergence, rows) if c.smoothing === :kottke]),
+            unc_straight; title = "straight pillar, θ = 0 and 45°, both on the CPU")
+
 # ## The scalloped pillar
 #
 # For this pillar, FMMAX needs a staircase of L layers, each at the profile of its
@@ -222,7 +235,7 @@ points = vcat([(; code = "FMMAX, 401 terms", label = "L = $L", time = only(f["t_
                 error = jones_error(jones(f), T_scallop)) for (L, f) in fmmax_scallop],
               [(; code = "vFPSS-S", label = "$Nx px", time = s.res.wall,
                 error = jones_error(s.res.T, T_scallop)) for (Nx, s) in scallop_runs])
-cost_figure(points, unc_scallop)
+cost_figure(points, unc_scallop; title = "scalloped pillar, θ = 0, both on the CPU")
 
 # In the runs of the paper, FMMAX with 401 terms gives errors of 4.9×10⁻², 1.6×10⁻² and
 # 8.0×10⁻³ with 24, 48 and 96 layers: its result changes by 3.2×10⁻², 1.0×10⁻² and
