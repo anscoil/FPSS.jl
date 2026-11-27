@@ -23,7 +23,7 @@
 # The scalar models give one field, put in the component of the incident polarization.
 
 using FPSS
-using FFTW: fft, ifft, fftfreq, plan_fft!, plan_ifft!
+using FFTW: fft, ifft, fftfreq
 using LinearAlgebra
 using Printf
 using TOML
@@ -361,65 +361,31 @@ function run_scalar(n, ph, W, N, num; p = nothing, stateful = true)
 end
 
 """
-AS-BPM on the scattered field E_s = E - E_b, with the absorber of the FPSS layers (factor
-exp(-α·dz) per slice on E_s), the background E_b known: per slice, P/2, screen
-E_s → e^{iφ}·E_s + (e^{iφ} - 1)·E_b(z_k), absorption, P/2, φ = k0·Δn·dz (divided by
-cos θ if tilted). With a mirror, the double pass (rMSBP): E → -E at the mirror, then
-the reversed layer, background -exp(i·kz·(2L - z)). Without absorber, the absorption is
-one.
+Beam propagation method: the ASBPM of FPSS, phase screens exp(i·k0·Δn·dz) (divided by
+cos θ if tilted), with the absorber of the scattered field of the FPSS layers (same
+damping, background of the incident wave). In front of a mirror, the double pass (rMSBP):
+the ASBPM ends on the Mirror, and a single round trip gives the reflected field, the
+background of the backward pass being the reflection of the incident wave.
 """
 function run_bpm(n, ph, W, N, num; tilted::Bool = false)
     T = num.T
-    st = sin_tilt(ph, W, num.tilt)
-    c = sqrt(1 - st^2)
-    k0 = 2π / ph.lambda0
-    kc = k_medium(ph) * c
-    L = ph.z_out - ph.z_in
-    nz = size(n, 3)
-    dz = L / nz
-    dev = num.device
-    R = dev(Complex{T}.(repeat(incident_ramp(W, N, num.tilt), 1, N)))
-    kx, ky = kgrid(W, N)
-    kz = sqrt.(complex.(k_medium(ph)^2 .- kx .^ 2 .- ky .^ 2))
-    half = dev(Complex{T}.(cis.(kz .* dz ./ 2)))
-    full = dev(Complex{T}.(cis.(kz .* dz)))
-    damp = dev(T.(has_absorber(num) ? exp.(-absorber_alpha_map(W, N, num) .* dz) :
-                  ones(N, N)))
-    obliquity = tilted ? 1 / c : 1.0
-    phases = dev(Complex{T}.(cis.(k0 .* (n .- ph.n_medium) .* dz .* obliquity)))
-    # In-place FFT plans and buffers, made before the timing, as the components of FPSS
-    # make theirs at construction; one FFT pair per slice: the half steps of consecutive
-    # slices are merged into full steps
-    pf, pb = plan_fft!(similar(R), (1, 2)), plan_ifft!(similar(R), (1, 2))
-    propagate_step!(E, kernel) = (pf * E; E .*= kernel; pb * E; E)
-    Eb = similar(R)
-    function pass!(Es, background!, order)
-        propagate_step!(Es, half)
-        for (i, k) in enumerate(order)
-            ϕ = view(phases, :, :, k)
-            background!(Eb, (k - 0.5) * dz)
-            @. Es = ϕ * Es + (ϕ - 1) * Eb
-            Es .*= damp
-            propagate_step!(Es, i == length(order) ? half : full)
-        end
-        Es
+    ds = (W / N, W / N)
+    obliquity = tilted ? 1 / sqrt(1 - sin_tilt(ph, W, num.tilt)^2) : 1.0
+    E0 = Complex{T}.(repeat(incident_ramp(W, N, num.tilt), 1, N))
+    u = ScalarField(num.device(E0), ds, ph.lambda0)
+    absorber = has_absorber(num) ?
+               (; alpha = absorber_alpha_map(W, N, num),
+                background = absorber_background(ph, W, N, num; scalar = true)) : nothing
+    bpm = ASBPM(u, ph.z_out - ph.z_in, T.(n .- ph.n_medium), ph.n_medium; obliquity,
+                absorber)
+    if is_mirror(ph)
+        s = BidirectionalSystem(ScalarSource(u), bpm, Mirror(u))
+        t = @elapsed rE = Array(electric_field(propagate(s, nothing; itmax = 0).reflected))
+        return scalar_result(fill(ComplexF32(NaN), N, N), rE, ph, W, N, num, t, 0)
     end
-    Es = zero(R)
-    tE, rE = nothing, nothing
-    t = @elapsed begin
-        pass!(Es, (B, z) -> (B .= R .* Complex{T}(cis(kc * z))), 1:nz)
-        if is_mirror(ph)
-            Es .*= -1
-            pass!(Es, (B, z) -> (B .= R .* Complex{T}(-cis(kc * (2L - z)))), nz:-1:1)
-            # reflected field, the mirror alone included (removed with the others)
-            rE = Array(Es) .+ Array(R) .* Complex{T}(-cis(2kc * L))
-            tE = fill(ComplexF32(NaN), N, N)
-        else
-            tE = Array(Es) .+ Array(R) .* Complex{T}(cis(kc * L))
-            rE = zeros(ComplexF32, N, N)
-        end
-    end
-    scalar_result(tE, rE, ph, W, N, num, t, 0)
+    s = BidirectionalSystem(ScalarSource(u), bpm)
+    t = @elapsed tE = Array(electric_field(propagate(s, nothing).transmitted))
+    scalar_result(tE, zeros(ComplexF32, N, N), ph, W, N, num, t, 0)
 end
 
 """

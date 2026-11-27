@@ -1,6 +1,7 @@
 # Unidirectional components (ScalarField) through the bidirectional system: adjoints,
 # reciprocity of the two passes, BPM and double pass on a mirror (rMSBP) against the
-# components applied by hand, gradients against finite differences.
+# components applied by hand, the absorber of the scattered field, gradients against
+# finite differences.
 module UnidirectionalTests
 
 using Test
@@ -29,6 +30,32 @@ function dot_test(rng, p, direction)
 end
 
 relerr(a, b) = norm(a - b) / norm(b)
+
+# Absorber: damping rate growing quadratically toward the edges of the window, and kz of
+# the plane wave of order m
+function absorber_alpha(rate)
+    x = abs.((0:(N - 1)) .- (N - 1) / 2) ./ (N / 2)
+    f = max.(x .- 0.5, 0) .^ 2
+    rate .* (f .+ f')
+end
+plane_kz(m, n0) = sqrt((2π * n0 / λ)^2 - (2π * m / (N * ds[1]))^2)
+
+# The BPM with absorber composed by hand from ASProp and the screens and the damping in
+# real space, one pass through the slices in `order`, background bg(z) of the pass
+function bpm_by_hand(E, dn, L, n0, alpha, bg, order)
+    nz = size(dn, 3)
+    dz = L / nz
+    m = exp.(-alpha .* dz)
+    prop(E, z) = electric_field(propagate!(ScalarField(E, ds, λ), nothing,
+                                           ASProp(ScalarField(E, ds, λ), z, n0), Forward()))
+    E = prop(E, dz / 2)
+    for (i, k) in enumerate(order)
+        E = E .* cis.(2π / λ .* dn[:, :, k] .* dz)
+        E = m .* E .+ (1 .- m) .* bg((k - 0.5) * dz)
+        E = prop(E, i == length(order) ? dz / 2 : dz)
+    end
+    E
+end
 
 function loss_gradient(s, W, out)
     loss(s) = sum(abs2, W .* getproperty(propagate(s, nothing), out).E)
@@ -103,6 +130,53 @@ end
         @test iszero(out.transmitted.E)
     end
 
+    @testset "absorber" begin
+        alpha = absorber_alpha(40.0)
+        e0 = electric_field(u0)
+        kz = plane_kz(1, n0)
+        incident = (; E = e0, kz)
+        reflected = (; E = -cis(2kz * L) .* e0, kz = -kz)   # by a mirror at the exit
+        absorber(terms...) = (; alpha, background = collect(terms))
+        # Without object, the background passes unchanged
+        p = ASBPM(u0, L, zeros(N, N, nz), n0; absorber = absorber(incident))
+        out = propagate(BidirectionalSystem(ScalarSource(u0), p), nothing)
+        @test electric_field(out.transmitted) ≈ cis(kz * L) .* e0
+        p = ASBPM(u0, L, zeros(N, N, nz), n0; absorber = absorber(incident, reflected))
+        out = propagate(BidirectionalSystem(ScalarSource(u0), p, Mirror(u0)), nothing;
+                        itmax = 0)
+        @test electric_field(out.reflected) ≈ -cis(2kz * L) .* e0
+        # With an object, against the steps composed by hand
+        p = ASBPM(u0, L, dn, n0; absorber = absorber(incident))
+        out = propagate(BidirectionalSystem(ScalarSource(u0), p), nothing)
+        ref = bpm_by_hand(e0, dn, L, n0, alpha, z -> cis(kz * z) .* e0, 1:nz)
+        @test electric_field(out.transmitted) ≈ ref
+        p = ASBPM(u0, L, dn, n0; absorber = absorber(incident, reflected))
+        out = propagate(BidirectionalSystem(ScalarSource(u0), p, Mirror(u0)), nothing;
+                        itmax = 0)
+        down = bpm_by_hand(e0, dn, L, n0, alpha, z -> cis(kz * z) .* e0, 1:nz)
+        up = bpm_by_hand(-down, dn, L, n0, alpha, z -> -cis(kz * (2L - z)) .* e0, nz:-1:1)
+        @test electric_field(out.reflected) ≈ up
+        # The damping acts: the same layer without absorber differs
+        q = ASBPM(u0, L, dn, n0)
+        @test relerr(electric_field(propagate(BidirectionalSystem(ScalarSource(u0), q),
+                                              nothing).transmitted), ref) > 1e-3
+        # Adjoints: the linear part (sources off), and the linear operator of the fixed
+        # point of the double pass, which switches the background off itself
+        FPSS.set_sources!(p, false)
+        for dir in (Forward(), Backward())
+            @test dot_test(rng, p, dir) < 1e-12
+        end
+        FPSS.set_sources!(p, true)
+        s = BidirectionalSystem(ScalarSource(u0), p, Mirror(u0))
+        @test test_adjoint(s, a -> randn!(rng, a)) < 1e-12
+        @test p.absorber.active[]
+        # Wrong backgrounds
+        @test_throws ArgumentError ASBPM(u0, L, dn, n0;
+                                         absorber = absorber((; E = e0, kz = 0.0)))
+        @test_throws ArgumentError ASBPM(u0, L, dn, n0;
+                                         absorber = absorber((; E = e0[1:8, :], kz)))
+    end
+
     @testset "gradients" begin
         W = rand(rng, N, N)
         h = 1e-6
@@ -111,9 +185,12 @@ end
             "rMSBP" => (p -> BidirectionalSystem(ScalarSource(u0), p, Mirror(u0)),
                         :reflected),
         ]
-        for (name, (make, out)) in systems
-            @testset "$name" begin
-                p = ASBPM(u0, L, dn, n0; obliquity = 1.05, trainable = true)
+        e0, kz = electric_field(u0), plane_kz(1, n0)
+        absorbed = (; alpha = absorber_alpha(40.0),
+                    background = [(; E = e0, kz), (; E = -cis(2kz * L) .* e0, kz = -kz)])
+        for (name, (make, out)) in systems, absorber in (nothing, absorbed)
+            @testset "$name, absorber $(!isnothing(absorber))" begin
+                p = ASBPM(u0, L, dn, n0; obliquity = 1.05, trainable = true, absorber)
                 s = make(p)
                 _, g = loss_gradient(s, W, out)
                 δ = randn(rng, N, N, nz)
