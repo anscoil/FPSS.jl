@@ -1,4 +1,4 @@
-# Scalar field of one direction (unidirectional components, see components/sequences.jl):
+# Scalar field of one direction (unidirectional components, see components/unidirectional.jl):
 # the amplitude E in Fourier space, one wavelength; the dimensions after the first two
 # are independent fields (transverse modes, incidences).
 struct ScalarField{U} <: AbstractField{U, 2}

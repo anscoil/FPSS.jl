@@ -1,4 +1,5 @@
-# Components of ScalarField: stateless sequences of elementary operators, each diagonal in
+# Unidirectional components, on ScalarField: stateless propagations of one direction,
+# each a sequence of elementary operators (steps), each diagonal in
 # Fourier space (propagation kernel) or in real space (mask between a backward and a
 # forward FFT). Every elementary operator is symmetric in its basis, so that:
 # - Forward applies the steps in order, Backward in reverse order (the reciprocal pass,
@@ -10,12 +11,12 @@
 # pass for the steps that depend on it (the background of an absorber).
 # Its fields have no medium: the system puts no interface between them.
 
-abstract type AbstractSequence{M} <: AbstractBidirectionalComponent{M} end
+abstract type AbstractUnidirectional{M} <: AbstractBidirectionalComponent{M} end
 
-step_order(p::AbstractSequence, ::Forward) = 1:n_steps(p)
-step_order(p::AbstractSequence, ::Backward) = n_steps(p):-1:1
+step_order(p::AbstractUnidirectional, ::Forward) = 1:n_steps(p)
+step_order(p::AbstractUnidirectional, ::Backward) = n_steps(p):-1:1
 
-function propagate!(u::ScalarField, ::Nothing, activations, p::AbstractSequence,
+function propagate!(u::ScalarField, ::Nothing, activations, p::AbstractUnidirectional,
                     direction::Direction)
     for i in step_order(p, direction)
         apply_step!(u, p, i, activations, nothing, Val(false), direction)
@@ -24,7 +25,7 @@ function propagate!(u::ScalarField, ::Nothing, activations, p::AbstractSequence,
 end
 
 function propagate_adjoint!(∂v::ScalarField, ∂p, ::Nothing, activations,
-                            p::AbstractSequence, direction::Direction)
+                            p::AbstractUnidirectional, direction::Direction)
     for i in reverse(step_order(p, direction))
         apply_step!(∂v, p, i, activations, ∂p, Val(true), direction)
     end
@@ -53,7 +54,7 @@ apply_kernel!(u::ScalarField, H, adjoint::Val) = (u.E .*= maybe_conj.(H, adjoint
 
 Angular spectrum propagation of a ScalarField over z in a homogeneous medium of index n0.
 """
-struct ASProp{H} <: AbstractSequence{Static}
+struct ASProp{H} <: AbstractUnidirectional{Static}
     kernel::H
 end
 
@@ -86,7 +87,7 @@ Re(kz) < 0 that of the backward pass (its reflection by a mirror at the exit, th
 pass of rMSBP). The adjoint of the step is the multiplication by m; the background, a
 source, is switched off in the linear operator of a fixed point (set_sources!).
 """
-struct ASBPM{M, A, H, P, T, Z} <: AbstractSequence{M}
+struct ASBPM{M, A, H, P, T, Z} <: AbstractUnidirectional{M}
     trainability::Val{M}
     dn::A
     kernel::H         # propagation over dz
@@ -112,12 +113,12 @@ function ASBPM(u::ScalarField, thickness::Real, dn::AbstractArray{<:Real, 3}, n0
     ASBPM(Val(M), dn_buf, angular_spectrum_kernel(u, n0, dz),
           angular_spectrum_kernel(u, n0, dz / 2), make_fft_plans(similar(u.E), (1, 2)),
           T(2π / u.lambda * dz * obliquity), T(1 / prod(ns)), T(dz),
-          sequence_absorber(absorber, u.E, dz, T))
+          unidirectional_absorber(absorber, u.E, dz, T))
 end
 
 # Absorber on the device: the damping per slice, the background terms of each pass and
 # a buffer for the background on the current plane
-function sequence_absorber(a, u::AbstractArray, dz, ::Type{T}) where {T}
+function unidirectional_absorber(a, u::AbstractArray, dz, ::Type{T}) where {T}
     isnothing(a) && return nothing
     C = Complex{T}
     terms = map(Tuple(a.background)) do t

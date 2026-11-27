@@ -40,7 +40,7 @@ include("components/propagators.jl")
 include("components/interfaces.jl")
 include("components/scalar_wave_bpm.jl")
 include("components/vectorial_bpm.jl")
-include("components/sequences.jl")
+include("components/unidirectional.jl")
 
 export Static, Trainable, AbstractBidirectionalComponent, AbstractBidirectionalSource
 export propagate!, propagate_adjoint!, emit, get_source
