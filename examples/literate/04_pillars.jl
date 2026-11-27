@@ -195,11 +195,13 @@ convergence_figure(rows, fmmax_errors, unc_straight)
 #
 # The staircase is far less accurate, with errors between 0.25 and 0.9 on the larger of the
 # two angles, and shows no convergence on these grids: its error jumps from one grid to the
-# next as whole pixels enter or leave the pillar. It is expected to converge at first order
-# on average as the pixels shrink, since the staircase pillar differs from the true one on a
-# band one pixel wide, but erratically. Near the wall, a staircase cannot represent the
-# field normal to it, which is singular at this contrast; the effective permittivity of the
-# cut pixels is what makes grids of a few tens of pixels accurate.
+# next as whole pixels enter or leave the pillar. It does converge on finer grids: with the
+# pillar moved by a fraction of a pixel, so that no wall falls exactly on a pixel center,
+# the runs of the paper bring its error to about 10⁻² with 120 pixels, but erratically, and
+# it needs about twice as many pixels per side as Kottke's smoothing for the same accuracy,
+# that is about ten times the cost. Near the wall, a staircase cannot represent the field
+# normal to it, which is singular at this contrast; the effective permittivity of the cut
+# pixels is what makes grids of a few tens of pixels accurate.
 
 run_table([("vFPSS-S, $(c.Nx) px, $(c.smoothing)", c.num, c.res) for c in convergence])
 
