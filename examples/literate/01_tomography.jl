@@ -21,7 +21,7 @@
 # | model | what it computes |
 # | --- | --- |
 # | BPM | beam propagation method: angular-spectrum propagation and phase screens, scalar, forward only |
-# | SSNP | split-step non-paraxial method: scalar wave equation, second order in z, forward only |
+# | SSNP | split-step non-paraxial method: scalar wave equation, second order in z, propagated forward from the incident field |
 # | sFPSS-S | scalar split-step of FPSS, converged fixed point: the best that a scalar model gives |
 # | vFPSS-S1 | vectorial split-step of FPSS, one round trip |
 # | vFPSS-S2 | the same, two round trips |
@@ -53,9 +53,12 @@
 # assumes no reflected field at the input and does not compute one. The backward pass of
 # sFPSS-T1 would give one, by running the same scheme back from the output once the
 # condition on the backward part is imposed there; that is not an output of the SSNP, and
-# it is not shown here. The BPM and SSNP thus have no reflected field. In front of the
-# mirror, they go down to the mirror and back up (double pass, as rMSBP), with no
-# reflection by the sphere itself.
+# it is not shown here. The model computed here is sFPSS-T1, a whole round trip, of which
+# only the transmitted field is that of the SSNP: its time counts the backward pass, and
+# the SSNP alone, the forward pass, costs about half of it. The BPM and SSNP thus have no
+# reflected field. In front of the mirror, they go down to the mirror and back up (double
+# pass, as rMSBP), with no reflection by the sphere itself; there the backward pass of
+# sFPSS-T1 is the second traversal, and its time that of the double pass.
 #
 # **What is compared.** The x component of the field, for an incident wave polarized
 # along x, on two planes 1 µm away from the object:
@@ -326,7 +329,7 @@ function error_table(c)
     lines = [header, "|" * repeat(" --- |", mirror ? 5 : 6)]
     for m in c.models
         r = c.res[m]
-        R = reflects(c, m) ? percent(e[m].R) : "none (forward only)"
+        R = reflects(c, m) ? percent(e[m].R) : "none"
         desc = mirror && m in (:BPM, :BPMt, :T1) ? MODEL_DESCRIPTIONS[m] * ", double pass" :
                MODEL_DESCRIPTIONS[m]
         cols = mirror ? [R] : [percent(e[m].T), R]

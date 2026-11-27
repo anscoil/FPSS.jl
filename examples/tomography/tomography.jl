@@ -45,7 +45,7 @@ const MODEL_LABELS = Dict(:S => "vFPSS-S", :SN => "vFPSS-S", :S2 => "vFPSS-S2",
 const MODEL_DESCRIPTIONS = Dict(
     :BPM => "beam propagation: scalar, forward only",
     :BPMt => "beam propagation, phase screens divided by cos θ",
-    :T1 => "split-step non-paraxial: scalar, forward only",
+    :T1 => "split-step non-paraxial: scalar, T of a forward pass (time: a round trip)",
     :S1 => "vectorial split-step, one round trip",
     :S2 => "vectorial split-step, two round trips",
     :SN => "vectorial split-step, converged (multiple reflections)",
