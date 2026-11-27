@@ -193,9 +193,13 @@ convergence_figure(rows, fmmax_errors, unc_straight)
 # other. The number of slices is not the cause: it grows with the number of pixels, and the
 # splitting error stays below that of the transverse grid.
 #
-# The staircase does not converge at all, its error staying above 10⁻¹. A wall that jumps by
-# whole pixels as the pillar turns cannot represent the singular field at the wall: at this
-# contrast, the effective permittivity of the cut pixels is indispensable.
+# The staircase is far less accurate, with errors of 0.1 to 0.9, and shows no convergence on
+# these grids: its error jumps from one grid to the next as whole pixels enter or leave the
+# pillar. It should converge at first order on average as the pixels shrink, since the
+# staircase pillar differs from the true one on a band one pixel wide, but too erratically
+# to be useful. Near the wall, a staircase cannot represent the field normal to it, which is
+# singular at this contrast; the effective permittivity of the cut pixels is what makes
+# grids of a few tens of pixels accurate.
 
 run_table([("vFPSS-S, $(c.Nx) px, $(c.smoothing)", c.num, c.res) for c in convergence])
 
@@ -363,8 +367,8 @@ end
 # ## Summary
 #
 # On both unit cells, vFPSS-S converges toward the references as the pixels shrink,
-# provided that the cut pixels take Kottke's effective permittivity; with a staircase it
-# does not converge. Which code is faster depends on the structure. On the straight pillar,
+# provided that the cut pixels take Kottke's effective permittivity; a staircase is one or
+# two orders of magnitude less accurate on the same grids, and erratic. Which code is faster depends on the structure. On the straight pillar,
 # a single layer for FMMAX, FMMAX reaches a given accuracy faster. On the scalloped pillar,
 # FMMAX converges slowly with the number of layers of its staircase, whereas vFPSS-S
 # follows the continuous profile at a cost that does not depend on it, and becomes several

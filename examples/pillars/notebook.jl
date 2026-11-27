@@ -263,8 +263,8 @@ end
 """
 Error of FPSS against the reference of the paper as a function of the pixels per cell,
 with Kottke's smoothing (θ = 0 and θ = 45° shown separately, since they do not converge
-alike, see the text) and with the staircase (the larger of the two angles, which never
-converges either way); horizontal lines: errors of FMMAX with the term counts of
+alike, see the text) and with the staircase (the larger of the two angles, erratic at
+both); horizontal lines: errors of FMMAX with the term counts of
 `fmmax_errors` (the larger of the two angles); gray band: estimated error of the
 reference itself.
 """
