@@ -83,13 +83,13 @@ println("$(Threads.nthreads()) Julia threads, FPSS on $FPSS_DEVICE, FDTDX ",
 
 # ## The two pillars
 #
-# The figure shows the pillars as FPSS sees them, through the effective permittivity εyy
-# that Kottke's smoothing gives to each pixel, on a grid of 60 pixels per side: the pixels
-# crossed by the wall take intermediate values. The two left panels are cross-sections at
-# θ = 0, the scalloped pillar at its narrowest, in the middle of a scallop. The two right
-# panels are sections in the plane xz through the center of the pillars, slice by slice,
-# with the substrate below z = 0 and the air above the pillar; the scallops of 30 nm are
-# one and a half pixels of 20 nm deep.
+# The figure shows the two pillars at θ = 0 on a fine grid of 2.5 nm, for the picture
+# only. The two left panels are cross-sections, the scalloped pillar at its narrowest, in
+# the middle of a scallop. The two right panels are sections in the plane xz through the
+# center of the pillars, with the substrate below z = 0 and the air above. The
+# computations use pixels of 10 to 30 nm: the scallops, 30 nm deep, then span one to three
+# pixels, and Kottke's smoothing gives the pixels that the wall crosses an effective
+# permittivity between those of the two materials.
 
 straight, scalloped = pillar(:straight), pillar(:scalloped)
 structure_figure(straight, scalloped)

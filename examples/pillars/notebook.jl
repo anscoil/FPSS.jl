@@ -78,33 +78,35 @@ end
 # ---------------------------------------------------------------------------------------
 
 """
-Effective permittivity εyy (Kottke's smoothing, Nx pixels per side) of the pillar p at
-θ = 0 on the plane y = a/2 (mean of the two middle rows of pixels), slice by slice over
-nz slices, with `margin` µm of substrate below and of air above: x, z and the map.
+Permittivity of the pillar p at θ = 0 in the plane xz through its center, on a grid of N
+pixels across the cell (pixel a/N in x and z), with `margin` µm of substrate below and
+of air above: x, z and the map, each pixel taking the mean of 4 × 4 samples (a picture of
+the geometry, not the grid of a computation).
 """
-function xz_section(p, Nx, nz; margin = 0.12)
-    num = pillar_numerics(p; Nx, nz)
-    ε = pillar_eps(p, num, 0.0)
-    mid = (Nx ÷ 2, Nx ÷ 2 + 1)
-    cut = [(ε[i, mid[1], k].yy + ε[i, mid[2], k].yy) / 2 for i in 1:Nx, k in 1:nz]
-    dz = p.h / nz
-    nm = round(Int, margin / dz)
-    map = hcat(fill(p.n_sub^2, Nx, nm), cut, fill(p.n_air^2, Nx, nm))
-    x = ((1:Nx) .- 0.5) .* (p.a / Nx)
-    z = ((1:(nz + 2nm)) .- nm .- 0.5) .* dz
-    x, z, map
+function xz_geometry(p, N; margin = 0.12)
+    d = p.a / N
+    x = range(d / 2; step = d, length = N)
+    z = range(-margin + d / 2; step = d, length = round(Int, (p.h + 2margin) / d))
+    sm = SmoothingMap(p.n_air^2, (length(x), length(z)))
+    substrate(q) = (q[2], (0.0, 1.0), 0.0)                     # z < 0
+    paint!(sm, substrate, p.n_sub^2, (x, z); method = Supersample(4))
+    half_width(zq) = (p.Dx - shrink(p, zq)) / 2
+    post(q) = (max(abs(q[1] - p.a / 2) - half_width(q[2]), -q[2], q[2] - p.h),
+               (1.0, 0.0), 0.0)
+    paint!(sm, post, p.n_post^2, (x, z); method = Supersample(4))
+    x, z, smoothed_permittivity(sm; anisotropic = false)
 end
 
 """
-The two pillars as FPSS sees them, effective permittivity εyy of Kottke's smoothing with
-60 pixels per side: cross-sections at θ = 0 (the scalloped pillar at its narrowest, in the
-middle of a scallop) and sections in the plane xz through the center of the pillar, with
+The two pillars at θ = 0, on a fine grid of N pixels across the cell (2.5 nm by default),
+for the picture only: cross-sections (the scalloped pillar at its narrowest, in the
+middle of a scallop) and sections in the plane xz through the center of the pillars, with
 the substrate below and the air above.
 """
-function structure_figure(straight, scalloped; Nx = 60, nz = 144)
+function structure_figure(straight, scalloped; N = 240)
     fig = Figure(size = (1400, 560))
-    num = pillar_numerics(straight; Nx, nz = 1)
-    x = ((1:Nx) .- 0.5) .* (straight.a / Nx)
+    num = pillar_numerics(straight; Nx = N, nz = 1)
+    x = ((1:N) .- 0.5) .* (straight.a / N)
     crange = (1, straight.n_post^2)
     local hm
     for (col, (p, title)) in enumerate(((straight, "straight, top view"),
@@ -117,13 +119,12 @@ function structure_figure(straight, scalloped; Nx = 60, nz = 144)
     end
     for (col, (p, title)) in enumerate(((straight, "straight, plane xz"),
                                         (scalloped, "scalloped, plane xz")))
-        xs, zs, map = xz_section(p, Nx, nz)
+        xs, zs, ε = xz_geometry(p, N)
         ax = Axis(fig[1, col + 2]; xlabel = "x (µm)", ylabel = "z (µm)", title,
                   aspect = DataAspect())
-        heatmap!(ax, xs, zs, map; colormap = :Blues, colorrange = crange)
-        hlines!(ax, [0.0]; color = :gray40, linewidth = 0.8)
+        heatmap!(ax, xs, zs, ε; colormap = :Blues, colorrange = crange)
     end
-    Colorbar(fig[1, 5], hm; label = "εyy (effective)")
+    Colorbar(fig[1, 5], hm; label = "permittivity")
     fig
 end
 
