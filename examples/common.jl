@@ -90,3 +90,7 @@ function cached(f, name, key; force::Bool = false)
     write(stored_key, text)
     res
 end
+
+"""Colors of the curves of the notebooks: blue and dark red first, then a few more."""
+const PALETTE = [:steelblue, :firebrick, :darkgoldenrod, :seagreen, :mediumpurple,
+                 :sienna, :gray40]

@@ -4,7 +4,7 @@
 using CairoMakie
 using Printf
 
-const COLORS = Makie.wong_colors()
+const COLORS = PALETTE
 const POL_COLOR = Dict(:TE => COLORS[1], :TM => COLORS[2])
 
 # ---------------------------------------------------------------------------------------

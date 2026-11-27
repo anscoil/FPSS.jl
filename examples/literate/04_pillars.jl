@@ -141,14 +141,14 @@ run_table([("vFPSS-S, 19 angles", num_rot, rotation)])
 # ## Convergence with the pixel
 #
 # At θ = 0 and 45°, vFPSS-S is computed with 20, 30, 40 and 60 pixels per side (30, 20,
-# 15 and 10 nm), with Kottke's smoothing, and with 20 and 40 pixels with the staircase,
-# which gives each pixel the material at its center. The tolerance is 10⁻⁵, in single
+# 15 and 10 nm), with Kottke's smoothing and with the staircase, which gives each pixel
+# the material at its center. The tolerance is 10⁻⁵, in single
 # precision. FMMAX is computed with 401 and 793 terms. The errors are taken against the
 # reference of the paper, whose own error, about 10⁻³, is the gray band.
 
 const ANGLES = [0.0, 45.0]
-const GRIDS = [(20, :kottke), (30, :kottke), (40, :kottke), (60, :kottke),
-               (20, :staircase), (40, :staircase)]
+const GRIDS = [(Nx, smoothing) for smoothing in (:kottke, :staircase)
+               for Nx in (20, 30, 40, 60)]
 fmmax_runs = Dict(n => fmmax_pillar(straight, ANGLES, n) for n in (400, 800));
 
 #-
@@ -171,8 +171,8 @@ convergence_figure(rows, fmmax_errors, unc_straight)
 # the paper reaches 3.9×10⁻³ with 80 pixels and 2.1×10⁻³ with 120, close to the
 # uncertainty of the reference. FMMAX gives 9.3×10⁻³ with 401 terms and 2.3×10⁻³ with 793.
 #
-# The staircase does not converge: its errors are 6.5×10⁻¹ with 20 pixels and 2.5×10⁻¹
-# with 40, and stay at 0.25 with 60. A wall that moves by whole pixels as the pillar
+# The staircase does not converge: its errors are 6.5×10⁻¹, 9.1×10⁻¹, 2.5×10⁻¹ and
+# 2.6×10⁻¹ with 20, 30, 40 and 60 pixels. A wall that moves by whole pixels as the pillar
 # turns cannot represent the singular field at the wall, and the effective permittivity
 # of the cut pixels is indispensable at this contrast.
 

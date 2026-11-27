@@ -3,7 +3,7 @@
 using CairoMakie
 using Printf
 
-const COLORS = Makie.wong_colors()
+const COLORS = PALETTE
 
 # ---------------------------------------------------------------------------------------
 # References
