@@ -155,19 +155,20 @@ run_table([("vFPSS-S, 19 angles", num_rot, rotation)])
 
 # ## Convergence with the pixel
 #
-# At θ = 0 and 45°, vFPSS-S is computed with 20, 30, 40 and 60 pixels per side (30, 20,
-# 15 and 10 nm), with Kottke's smoothing and with the staircase, which gives each pixel
-# the material at its center. The tolerance is 10⁻⁴, the setting of use, in single
-# precision: well below the error floor set by the discretization at these grids, as the
-# two angles are solved to the reference's own level with room to spare. FMMAX is
-# computed with 401 and 793 terms. The errors are taken against the reference of the
-# paper, whose own error, about 10⁻³, is the gray band.
+# At θ = 0 and 45°, vFPSS-S is computed with Kottke's smoothing on 20, 30, 40, 60 and 80
+# pixels per side (30, 20, 15, 10 and 7.5 nm), and with the staircase, which gives each
+# pixel the material at its center, on 20 to 60 pixels. The tolerance is 10⁻⁴, the
+# setting of use, in single precision; the error of the solver is then well below that of
+# the discretization. FMMAX is computed with 401 and 793 terms, one angle at a time. The
+# errors are taken against the reference of the paper, whose own error, about 10⁻³, is
+# the gray band; the two angles are shown separately for Kottke's smoothing.
 
 const ANGLES = [0.0, 45.0]
 const RTOL_CONVERGENCE = 1e-4
-const GRIDS = [(Nx, smoothing) for smoothing in (:kottke, :staircase)
-               for Nx in (20, 30, 40, 60)]
-fmmax_runs = Dict(n => fmmax_pillar(straight, ANGLES, n) for n in (400, 800));
+const GRIDS = vcat([(Nx, :kottke) for Nx in (20, 30, 40, 60, 80)],
+                   [(Nx, :staircase) for Nx in (20, 30, 40, 60)])
+fmmax_runs = Dict((n, θ) => fmmax_pillar(straight, [θ], n) for n in (400, 800)
+                  for θ in ANGLES);
 
 #-
 
@@ -179,23 +180,31 @@ convergence = cached("pillars_convergence", (GRIDS, ANGLES, RTOL_CONVERGENCE, :w
          res = solve_angles(straight, num, deg2rad.(ANGLES); device, ntasks))
     end
 end
-rows = [(; c.Nx, c.smoothing,
-          error0 = jones_error(c.res.T[1:1, :, :], T_paper[1:1, :, :]),
-          error45 = jones_error(c.res.T[2:2, :, :], T_paper[2:2, :, :]))
-        for c in convergence]
-fmmax_errors = Dict(Int(only(f["num_terms"])) => jones_error(jones(f), T_paper)
-                    for f in values(fmmax_runs))
+rows = [(; c.Nx, c.smoothing, error0 = angle_error(c.res.T, T_paper, 1),
+         error45 = angle_error(c.res.T, T_paper, 2)) for c in convergence]
+fmmax_error(n, k) = angle_error(jones(fmmax_runs[(n, ANGLES[k])]), T_paper[k:k, :, :], 1)
+fmmax_errors = Dict(n => max(fmmax_error(n, 1), fmmax_error(n, 2)) for n in (400, 800))
 convergence_figure(rows, fmmax_errors, unc_straight)
 
-# With Kottke's smoothing, the runs of the paper give, at θ = 0 and 45° respectively,
-# errors of 1.3×10⁻¹ and 6.4×10⁻², 6.8×10⁻² and 2.8×10⁻², 1.4×10⁻² and 1.5×10⁻², 1.2×10⁻²
-# and 6.7×10⁻³ for 20, 30, 40 and 60 pixels. At θ = 0, the semi-axes of the ellipse (75 and
-# 150 nm) fall on a whole number of pixels at 40 per side (15 nm pixels: 5 and 10), an
-# alignment that cancels part of the cut-pixel error; it is absent at 60 pixels (10 nm: 7.5
-# and 15), where the error at this angle barely moves. At 45°, no alignment of this kind
-# is privileged at any grid, and the error decreases smoothly instead. The paper reaches
-# 3.9×10⁻³ with 80 pixels and 2.1×10⁻³ with 120, close to the uncertainty of the
-# reference. FMMAX gives 9.3×10⁻³ with 401 terms and 2.3×10⁻³ with 793.
+# With Kottke's smoothing, the runs of the paper give errors of 6.4×10⁻², 2.8×10⁻²,
+# 1.5×10⁻², 6.7×10⁻³ and 3.4×10⁻³ at 45° with 20, 30, 40, 60 and 80 pixels: the error
+# decreases regularly, at an order close to 2. At θ = 0, they give 1.3×10⁻¹, 6.8×10⁻²,
+# 1.4×10⁻², 1.2×10⁻² and 3.9×10⁻³, with almost no gain from 40 to 60 pixels. At this
+# angle, the walls at the ends of the axes of the ellipse are parallel to the axes of the
+# grid, and the error depends on where they fall in the pixels. The center of the pillar
+# lies on a pixel edge, and the walls normal to the field of Txx, 75 nm from the center,
+# fall on pixel edges with 40 and 80 pixels (15 and 7.5 nm) and in the middle of a pixel
+# with 20 and 60 pixels (30 and 10 nm). The error of Txx alone thus forms two series, each
+# converging at an order of 2 or more but offset from each other: 8.4×10⁻³ and 1.3×10⁻³
+# with 40 and 80 pixels, 1.3×10⁻¹ and 1.2×10⁻² with 20 and 60. Going from 40 to 60 pixels
+# passes from the favorable series to the unfavorable one. Tyy, whose walls normal to the
+# field, 150 nm from the center, fall on pixel edges on all these grids except 30
+# pixels, converges regularly. The number of slices is not in question: it grows with the
+# number of pixels, and the error of the splitting, measured in the paper, is about
+# 4×10⁻³ at 40 pixels and decreases as the square of the slice thickness. With 120
+# pixels, the paper reaches 2.1×10⁻³, close to the uncertainty of the reference. FMMAX
+# gives 9.3×10⁻³ and 4.4×10⁻³ at θ = 0 and 45° with 401 terms, and 2.3×10⁻³ and 1.1×10⁻³
+# with 793; the figure shows the larger of the two.
 #
 # The staircase does not converge: its errors (the larger of the two angles) are 6.5×10⁻¹,
 # 9.1×10⁻¹, 2.5×10⁻¹ and 2.6×10⁻¹ with 20, 30, 40 and 60 pixels. A wall that moves by whole
@@ -204,19 +213,23 @@ convergence_figure(rows, fmmax_errors, unc_straight)
 
 run_table([("vFPSS-S, $(c.Nx) px, $(c.smoothing)", c.num, c.res) for c in convergence])
 
-# The same runs as error against time, for FMMAX and vFPSS-S with Kottke's smoothing, both
-# on the CPU. Two angles give vFPSS-S only four solves, so it then uses at most four
-# threads, whereas FMMAX uses all the cores given to it in each eigensolve: the comparison
-# of the 19 angles above, which gives both codes as many solves as there are threads, is
-# fairer.
+# The same runs as error against time, angle by angle, for FMMAX and vFPSS-S with Kottke's
+# smoothing, both on the CPU. FMMAX solves one angle with all the threads. vFPSS-S solves
+# one angle and polarization per thread, and its time per angle is the time of its two
+# solves divided by the number of threads, that is, its cost when every thread is busy,
+# as with the 19 angles of the rotation; this time does not depend on how the few solves
+# of these runs were distributed over the threads.
 
-cost_figure(vcat([(; code = "FMMAX", label = "$(Int(only(f["num_terms"]))) terms",
-                   time = only(f["t_solve"]), error = jones_error(jones(f), T_paper))
-                  for f in values(fmmax_runs)],
-                 [(; code = "vFPSS-S", label = "$(c.Nx) px", time = c.res.wall,
-                   error = max(r.error0, r.error45))
-                  for (c, r) in zip(convergence, rows) if c.smoothing === :kottke]),
-            unc_straight; title = "straight pillar, θ = 0 and 45°, both on the CPU")
+cost_figure(vcat([(; code = "FMMAX", angle = θ,
+                   label = "$(Int(only(fmmax_runs[(n, θ)]["num_terms"]))) terms",
+                   time = only(fmmax_runs[(n, θ)]["t_solve"]),
+                   error = fmmax_error(n, k))
+                  for n in (400, 800) for (k, θ) in enumerate(ANGLES)],
+                 [(; code = "vFPSS-S", label = "$(c.Nx) px", angle = θ,
+                   time = angle_time(c.res, k), error = angle_error(c.res.T, T_paper, k))
+                  for c in filter(c -> c.smoothing === :kottke, convergence)
+                  for (k, θ) in enumerate(ANGLES)]),
+            unc_straight; title = "straight pillar")
 
 # ## The scalloped pillar
 #
@@ -230,16 +243,18 @@ cost_figure(vcat([(; code = "FMMAX", label = "$(Int(only(f["num_terms"]))) terms
 # settings of use (single precision, tolerance 10⁻⁴). The reference of the paper is
 # uncertain to about 5×10⁻³.
 #
-# θ = 45° is new here: the straight pillar showed that its θ = 0 case alone can stall with
-# the pixel, for reasons tied to the alignment of the ellipse with the grid rather than to
-# the profile, and this scalloped profile is just as elliptical (160 × 340 nm against
-# 150 × 300 nm). The table below checks whether the same stall appears here; the cost
-# figure below it still compares the codes at θ = 0 only, as before. The reference at 45°
-# is computed by the method of the paper used at θ = 0.
+# The straight pillar showed that, at θ = 0, the error can depend on where the walls fall
+# in the pixels. The scalloped pillar is as elliptical (160 × 340 nm), but its walls move
+# along the height: its half-width along x goes from 80 to 50 nm through each scallop, so
+# that their position in the pixels changes from one slice to the next. The two angles
+# check whether this averages out the effect seen on the straight pillar. The reference
+# at 45° is computed by the method of the paper used at θ = 0. As for the straight
+# pillar, FMMAX solves one angle at a time, and the time of vFPSS-S is its time per angle
+# when every thread is busy.
 
 const LAYERS = [24, 48, 96]
-fmmax_scallop = [L => fmmax_pillar(scalloped, ANGLES, 400; layers = L, batch = 1)
-                 for L in LAYERS];
+fmmax_scallop = Dict((L, θ) => fmmax_pillar(scalloped, [θ], 400; layers = L, batch = 1)
+                     for L in LAYERS for θ in ANGLES);
 
 #-
 
@@ -250,39 +265,35 @@ scallop_runs = cached("pillars_scalloped", (30, 40, 60, ANGLES)) do
                                device, ntasks)) for Nx in (30, 40, 60)]
 end
 T_scallop, unc_scallop = scalloped_reference(scalloped; compute = COMPUTE_REFERENCES)
-points = vcat([(; code = "FMMAX, 401 terms", label = "L = $L", time = only(f["t_solve"]),
-                error = jones_error(jones(f)[1:1, :, :], T_scallop[1:1, :, :]))
-               for (L, f) in fmmax_scallop],
-              [(; code = "vFPSS-S", label = "$Nx px", time = s.res.wall,
-                error = jones_error(s.res.T[1:1, :, :], T_scallop[1:1, :, :]))
-               for (Nx, s) in scallop_runs])
-cost_figure(points, unc_scallop; title = "scalloped pillar, θ = 0, both on the CPU")
+points = vcat([(; code = "FMMAX, 401 terms", label = "L = $L", angle = θ,
+                time = only(fmmax_scallop[(L, θ)]["t_solve"]),
+                error = angle_error(jones(fmmax_scallop[(L, θ)]), T_scallop[k:k, :, :], 1))
+               for L in LAYERS for (k, θ) in enumerate(ANGLES)],
+              [(; code = "vFPSS-S", label = "$Nx px", angle = θ,
+                time = angle_time(s.res, k), error = angle_error(s.res.T, T_scallop, k))
+               for (Nx, s) in scallop_runs for (k, θ) in enumerate(ANGLES)])
+cost_figure(points, unc_scallop; title = "scalloped pillar")
 
-# In the runs of the paper, FMMAX with 401 terms gives errors of 4.9×10⁻², 1.6×10⁻² and
-# 8.0×10⁻³ with 24, 48 and 96 layers at θ = 0: its result changes by 3.2×10⁻², 1.0×10⁻² and
-# 3.4×10⁻³ each time the number of layers doubles, an order of only 1.6 in 1/L, set by the
-# cusps of the profile. vFPSS-S gives 4.1×10⁻², 2.0×10⁻² and 3.0×10⁻³ with 30, 40 and 60
-# pixels. Its cost does not depend on the profile, whereas that of FMMAX grows with the
+# In the runs of the paper, at θ = 0, FMMAX with 401 terms gives errors of 4.9×10⁻²,
+# 1.6×10⁻² and 8.0×10⁻³ with 24, 48 and 96 layers: its result changes by 3.2×10⁻², 1.0×10⁻²
+# and 3.4×10⁻³ each time the number of layers doubles, an order of only 1.6 in 1/L, set by
+# the cusps of the profile. vFPSS-S gives 4.1×10⁻², 2.0×10⁻² and 3.0×10⁻³ with 30, 40 and
+# 60 pixels. Its cost does not depend on the profile, whereas that of FMMAX grows with the
 # number of layers; with a profile that does not repeat, such as a tapered wall, FMMAX
 # would also have to solve every layer, five times slower for 96 layers in the paper.
 # On the straight pillar, the comparison goes the other way, FMMAX being 1.5 to 2 times
-# faster at equal accuracy in the paper.
+# faster at equal accuracy in the paper. The errors at both angles:
 
-@printf("%-26s %12s %12s\n", "", "error (θ=0)", "error (θ=45°)")
-for (L, f) in fmmax_scallop
-    @printf("%-26s %12.1e %12.1e\n", "FMMAX, L = $L",
-            jones_error(jones(f)[1:1, :, :], T_scallop[1:1, :, :]),
-            jones_error(jones(f)[2:2, :, :], T_scallop[2:2, :, :]))
-end
-for (Nx, s) in scallop_runs
-    @printf("%-26s %12.1e %12.1e\n", "vFPSS-S, $Nx px",
-            jones_error(s.res.T[1:1, :, :], T_scallop[1:1, :, :]),
-            jones_error(s.res.T[2:2, :, :], T_scallop[2:2, :, :]))
+@printf("%-26s %14s %14s\n", "", "error, θ = 0", "error, θ = 45°")
+for (code, label) in unique((q.code, q.label) for q in points)
+    e = [only(q.error for q in points if (q.code, q.label, q.angle) == (code, label, θ))
+         for θ in ANGLES]
+    @printf("%-26s %14.1e %14.1e\n", "$code, $label", e...)
 end
 
 jones_table(vcat(["reference of the paper" => T_scallop[1, :, :]],
-                 ["FMMAX, 401 terms, L = $L" => jones(f)[1, :, :]
-                  for (L, f) in fmmax_scallop],
+                 ["FMMAX, 401 terms, L = $L" => jones(fmmax_scallop[(L, 0.0)])[1, :, :]
+                  for L in LAYERS],
                  ["vFPSS-S, $Nx pixels" => s.res.T[1, :, :] for (Nx, s) in scallop_runs]))
 
 # ### The scalloped pillar as it rotates
@@ -360,27 +371,35 @@ if RUN_FDTDX
         push!(fdtdx_runs, (Nx, eps) => f)
     end
     pixel(Nx) = 1e3 * straight.a / Nx
-    fdtdx_points = vcat([(; code = eps == "custom" ? "FDTDX, Kottke at the Yee positions" :
-                                   "FDTDX, its own smoothing", pixel = pixel(Nx),
-                          error = jones_error(jones(f), T_paper))
-                         for ((Nx, eps), f) in fdtdx_runs],
-                        [(; code = "vFPSS-S", pixel = pixel(c.Nx),
-                          error = max(r.error0, r.error45))
-                         for (c, r) in zip(convergence, rows) if c.smoothing === :kottke])
+    fdtdx_name(eps) = eps == "custom" ? "FDTDX, Kottke at the Yee positions" :
+                      "FDTDX, its own smoothing"
+    fdtdx_points = vcat([(; code = fdtdx_name(eps), pixel = pixel(Nx), angle = θ,
+                          error = angle_error(jones(f), T_paper, k))
+                         for ((Nx, eps), f) in fdtdx_runs for (k, θ) in enumerate(ANGLES)],
+                        [(; code = "vFPSS-S", pixel = pixel(c.Nx), angle = θ,
+                          error = angle_error(c.res.T, T_paper, k))
+                         for c in filter(c -> c.smoothing === :kottke, convergence)
+                         for (k, θ) in enumerate(ANGLES)])
     fdtdx_figure(fdtdx_points, unc_straight)
 end
 
 # In the runs of the paper, FDTDX with Kottke's tensor at the Yee positions gives errors
-# of 4.8×10⁻², 3.8×10⁻², 1.6×10⁻² and 9.6×10⁻³ at 20, 15, 10 and 7.5 nm. With its own
-# smoothing, the errors are 7.4×10⁻², 6.9×10⁻² and 3.3×10⁻² at 20, 15 and 10 nm, 1.5 to 2
-# times larger. At the same pixel, vFPSS-S is less accurate than FDTDX at 20 nm and more
-# accurate from 15 nm down. FDTDX with Kottke's tensor is thus a sound reference for the
+# of 4.8×10⁻², 3.8×10⁻², 1.6×10⁻² and 9.6×10⁻³ at θ = 0, and 2.3×10⁻², 1.6×10⁻², 9.9×10⁻³
+# and 6.8×10⁻³ at 45°, with pixels of 20, 15, 10 and 7.5 nm. With its own smoothing, the
+# errors at 45° are 7.4×10⁻², 5.2×10⁻² and 3.3×10⁻² at 20, 15 and 10 nm, 2 to 3 times
+# larger; at θ = 0, they are 3.8×10⁻², 6.9×10⁻² and 2.7×10⁻², irregular, as the walls
+# parallel to the grid fall differently in the voxels from one pixel size to the next. At
+# the same pixel, vFPSS-S is less accurate than FDTDX at 20 nm, and as accurate or more
+# from 15 nm down. FDTDX with Kottke's tensor is thus a sound reference for the
 # supercells, at pixels of 20 nm or less.
 
 if RUN_FDTDX
+    @printf("%-28s %14s %14s %10s\n", "", "error, θ = 0", "error, θ = 45°",
+            "time (s)")
     for ((Nx, eps), f) in fdtdx_runs
-        @printf("FDTDX, %2d pixels, %-6s: max |ΔT| = %.1e, %.0f s for 4 runs\n", Nx, eps,
-                jones_error(jones(f), T_paper), only(f["t_solve"]))
+        @printf("%-28s %14.1e %14.1e %10.0f\n", "FDTDX, $Nx pixels, $eps",
+                angle_error(jones(f), T_paper, 1), angle_error(jones(f), T_paper, 2),
+                only(f["t_solve"]))
     end
 end
 

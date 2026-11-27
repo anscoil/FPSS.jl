@@ -264,14 +264,15 @@ Error of FPSS against the reference of the paper as a function of the pixels per
 with Kottke's smoothing (θ = 0 and θ = 45° shown separately, since they do not converge
 alike, see the text) and with the staircase (the larger of the two angles, which never
 converges either way); horizontal lines: errors of FMMAX with the term counts of
-`fmmax_errors`; gray band: estimated error of the reference itself.
+`fmmax_errors` (the larger of the two angles); gray band: estimated error of the
+reference itself.
 """
 function convergence_figure(rows, fmmax_errors, uncertainty)
     fig = Figure(size = (900, 560))
     ax = Axis(fig[1, 1]; xlabel = "pixels per cell (side)", ylabel = "max |T − T_ref|",
               xscale = log10, yscale = log10, xticks = sort(unique(r.Nx for r in rows)),
               title = "straight pillar, θ = 0 and 45°")
-    band!(ax, [15.0, 80.0], [1e-5, 1e-5], [uncertainty, uncertainty]; color = (:gray, 0.2),
+    band!(ax, [15.0, 100.0], [1e-5, 1e-5], [uncertainty, uncertainty]; color = (:gray, 0.2),
           label = "error of the reference itself")
     kottke = sort(filter(r -> r.smoothing === :kottke, rows); by = r -> r.Nx)
     scatterlines!(ax, Float64[r.Nx for r in kottke], Float64[r.error0 for r in kottke];
@@ -287,30 +288,43 @@ function convergence_figure(rows, fmmax_errors, uncertainty)
         hlines!(ax, [e]; color = COLORS[k + 2], linestyle = :dash,
                 label = "FMMAX, $n terms")
     end
-    xlims!(ax, 17, 70)
+    xlims!(ax, 17, 92)
     ylims!(ax, uncertainty / 5, 2)
     axislegend(ax; position = :lb)
     fig
 end
 
+"""Legend text of an angle in degrees."""
+angle_label(θ) = iszero(θ) ? "θ = 0" : "θ = $(round(Int, θ))°"
+
+"""Line style and marker of the two angles of the comparisons, 0 and 45°."""
+angle_style(θ) = iszero(θ) ? (linestyle = :solid, marker = :circle) :
+                 (linestyle = :dash, marker = :utriangle)
+
 """
-Error against time: one line per code, each point labeled (terms or layers of FMMAX,
-pixels of FPSS); gray band: estimated error of the reference itself.
+Error against time per angle: one color per code, a solid line for θ = 0 and a dashed
+one for θ = 45°, the points at θ = 0 labeled (terms or layers of FMMAX, pixels of FPSS);
+gray band: estimated error of the reference itself.
 """
-function cost_figure(points, uncertainty; title = "scalloped pillar, θ = 0")
-    fig = Figure(size = (900, 540))
+function cost_figure(points, uncertainty; title)
+    fig = Figure(size = (900, 560))
     tmax = maximum(q.time for q in points) * 1.15
-    ax = Axis(fig[1, 1]; xlabel = "time (s), both on the CPU", ylabel = "max |T − T_ref|",
-              yscale = log10, title)
+    ax = Axis(fig[1, 1]; ylabel = "max |T − T_ref|", yscale = log10, title,
+              xlabel = "time per angle (s), CPU, $(Threads.nthreads()) threads")
     band!(ax, [0.0, tmax], [1e-5, 1e-5], [uncertainty, uncertainty];
           color = (:gray, 0.2), label = "error of the reference itself")
-    for (k, code) in enumerate(unique(q.code for q in points))
-        s = sort(filter(q -> q.code == code, points); by = q -> q.time)
+    codes, angles = unique(q.code for q in points), unique(q.angle for q in points)
+    for (k, code) in enumerate(codes), θ in angles
+        s = sort(filter(q -> q.code == code && q.angle == θ, points); by = q -> q.time)
+        isempty(s) && continue
         scatterlines!(ax, Float64[q.time for q in s], Float64[q.error for q in s];
-                      color = COLORS[k], markersize = 12, label = code)
-        for q in s
-            text!(ax, q.time, q.error; text = "  " * q.label, fontsize = 13,
-                  align = (:left, :center), color = COLORS[k])
+                      color = COLORS[k], markersize = 12, angle_style(θ)...,
+                      label = "$code, $(angle_label(θ))")
+        if iszero(θ)
+            for q in s
+                text!(ax, q.time, q.error; text = "  " * q.label, fontsize = 13,
+                      align = (:left, :center), color = COLORS[k])
+            end
         end
     end
     xlims!(ax, 0, tmax)
@@ -324,19 +338,23 @@ plain_ticks(v) = (v, [isinteger(x) ? string(Int(x)) : string(x) for x in v])
 
 """
 Validation of FDTDX on the straight pillar: error against the pixel size for FDTDX
-(Kottke's tensor at the Yee positions, and its own smoothing) and for FPSS.
+(Kottke's tensor at the Yee positions, and its own smoothing) and for FPSS, one color
+per code, a solid line for θ = 0 and a dashed one for θ = 45°.
 """
 function fdtdx_figure(points, uncertainty)
-    fig = Figure(size = (900, 540))
+    fig = Figure(size = (900, 560))
     ax = Axis(fig[1, 1]; xlabel = "pixel (nm)", ylabel = "max |T − T_ref|",
-              xscale = log10, yscale = log10, title = "straight pillar, θ = 0 and 45°",
+              xscale = log10, yscale = log10, title = "straight pillar",
               xreversed = true, xticks = plain_ticks(sort(unique(q.pixel for q in points))))
     band!(ax, [6.0, 32.0], [1e-5, 1e-5], [uncertainty, uncertainty];
           color = (:gray, 0.2), label = "error of the reference itself")
-    for (k, code) in enumerate(unique(q.code for q in points))
-        s = sort(filter(q -> q.code == code, points); by = q -> q.pixel)
+    codes, angles = unique(q.code for q in points), unique(q.angle for q in points)
+    for (k, code) in enumerate(codes), θ in angles
+        s = sort(filter(q -> q.code == code && q.angle == θ, points); by = q -> q.pixel)
+        isempty(s) && continue
         scatterlines!(ax, Float64[q.pixel for q in s], Float64[q.error for q in s];
-                      color = COLORS[k], markersize = 12, label = code)
+                      color = COLORS[k], markersize = 12, angle_style(θ)...,
+                      label = "$code, $(angle_label(θ))")
     end
     xlims!(ax, 32, 6.5)
     ylims!(ax, uncertainty / 5, 2e-1)
