@@ -92,12 +92,12 @@ GMRES with deflated restarting for the fixed point of the system: a Krylov basis
 most `memory` vectors, of which `deflation` harmonic Ritz vectors, approximations of the
 slowest modes, are kept at each restart (0: restarted GMRES). `storage` is the element
 type in which the basis is kept, e.g. `Complex{Float16}`, every product with it being
-computed in the working precision; `nothing` keeps the working precision. With
+computed in the working precision, and `nothing` keeps the working precision. With
 `check_residual`, the true residual b - A·x is computed when the residual estimated by
 the solver reaches the tolerance, and the solve restarts from it if it is still too
-large (the estimate drifts from it with a basis in reduced precision). `chunk`: rows of
-the basis processed at once at a restart; `n_tasks`: Julia tasks for the products with
-the basis on the host.
+large (the estimate drifts from it with a basis in reduced precision). `chunk` is the
+number of rows of the basis processed at once at a restart, and `n_tasks` the number of
+Julia tasks for the products with the basis on the host.
 
 The dimensions of the fields after the first two are batch dimensions: their elements
 are solved independently, each with its own basis, iterations and convergence, and every

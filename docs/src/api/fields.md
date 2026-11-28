@@ -5,8 +5,8 @@ CurrentModule = FPSS
 ```
 
 A field is stored in Fourier space over its first two dimensions, the periodic transverse
-grid of steps `ds`; further dimensions hold independent fields, solved together. Lengths
-are in any unit, the same for the grid steps, the wavelength and the thicknesses.
+grid of steps `ds`, and its further dimensions hold independent fields, solved together.
+Lengths are in any unit, the same for the grid steps, the wavelength and the thicknesses.
 Scalar media are given by their refractive index, vectorial media by their permittivity.
 
 ## Fields

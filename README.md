@@ -10,8 +10,8 @@ amplitudes travelling backward are found as the fixed point of a round trip thro
 structure.
 
 The same computation thus covers a hierarchy of models. A single forward pass is a
-multislice method in the manner of the beam propagation method; a few round trips add
-the first reflections, which these methods neglect; and the converged fixed point keeps
+multislice method in the manner of the beam propagation method. A few round trips add
+the first reflections, which these methods neglect, and the converged fixed point keeps
 every reflection and every interaction between the slices, as a full-wave solver does.
 The fixed point is solved by Krylov methods, and the kernels run unchanged on the CPU and
 on CUDA GPUs, which makes structures of millions of unknowns, such as tomographic samples
@@ -64,8 +64,8 @@ results:
 
 ## The examples
 
-The notebooks of `examples/` reproduce the results of the paper; `examples/notebooks/`
-holds them as run for the paper, with their outputs. They run from a Julia kernel, and
+The notebooks of `examples/` reproduce the results of the paper, and
+`examples/notebooks/` holds them as run for the paper, with their outputs. They run from a Julia kernel, and
 call the reference codes (FMMAX, FDTDX, MSTM, miepython) as separate Python processes,
 whose results come back to the notebook as Julia arrays. They run on the CPU by default,
 and on a CUDA GPU with `--gpu` (see below) or `FPSS_DEVICE=gpu` set before starting
@@ -107,7 +107,7 @@ the top of the notebook asks for them to be computed again.
    ```
 
    With `--execute`, the notebooks are also run, and saved with their outputs (from the
-   activated conda environment), in `examples/` and in `examples/notebooks/`; names
+   activated conda environment), in `examples/` and in `examples/notebooks/`. Names
    select some of them, e.g. `make_notebooks.jl --execute 00 02`, and `--gpu` runs them
    on the GPU.
 
@@ -136,7 +136,7 @@ julia --project -e 'using Pkg; Pkg.test()'
 ```
 
 The non-regression tests against FluxOptics need its reference outputs,
-`julia --project=/path/to/FluxOptics.jl test/make_reference.jl`; they are skipped
+`julia --project=/path/to/FluxOptics.jl test/make_reference.jl`, and they are skipped
 otherwise.
 
 ## Documentation
@@ -147,7 +147,8 @@ julia --project=docs docs/make.jl
 ```
 
 builds the documentation in `docs/build/`. The getting-started page is run at each
-build; the tutorials are rendered from the executed notebooks of `examples/notebooks/`.
+build, and the tutorials are rendered from the executed notebooks of
+`examples/notebooks/`.
 
 ## License
 

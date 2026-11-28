@@ -19,7 +19,7 @@ struct Trainable <: Trainability end
 
 Supertype of the components of a [`BidirectionalSystem`](@ref), M being
 [`Static`](@ref) or [`Trainable`](@ref). A component implements [`propagate!`](@ref)
-and [`propagate_adjoint!`](@ref) in both directions; a component with a state (the
+and [`propagate_adjoint!`](@ref) in both directions. A component with a state (the
 amplitudes that it needs from the opposite pass, unknowns of the fixed point) also
 implements `FPSS.alloc_fp_state`, and a component bounded by homogeneous media
 `FPSS.reference_medium` (or its left and right versions), so that the system inserts

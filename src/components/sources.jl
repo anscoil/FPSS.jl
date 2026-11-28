@@ -65,7 +65,7 @@ get_source(p::ScalarWaveSource) = p.u0
 Source of a [`VectorialField`](@ref) at one end of a system, in the medium of
 permittivity ε (or its [`VectorialMediumModes`](@ref)). At the input, it emits the
 forward modes of u and keeps the backward modes of the field that reaches it, which
-make the reflected field; at the output, it emits the backward modes of u (zero for a
+make the reflected field. At the output, it emits the backward modes of u (zero for a
 field incident from the input only) and keeps the forward modes that reach it, the
 transmitted field.
 """

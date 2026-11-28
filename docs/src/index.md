@@ -17,7 +17,7 @@ equations in the slices.
   (Ex, Ey, Hx, Hy) for vectorial fields, stored in Fourier space over a periodic
   transverse grid.
 - **Splitting.** The permittivity is split around a homogeneous reference medium, the
-  gauge, in which the propagation is exact and diagonal in Fourier space; the local
+  gauge, in which the propagation is exact and diagonal in Fourier space, and the local
   corrections are applied slice by slice. The pixels crossed by a wall take the
   anisotropic smoothing of Kottke et al.
 - **Fixed point.** The amplitudes travelling against each pass are stored along the
@@ -25,9 +25,9 @@ equations in the slices.
   propagating every component in the direction in which it decays. The fixed point is
   solved by Krylov methods, GMRES with deflated restarting (GMRES-DR) for the hard
   problems.
-- **Hierarchy.** From a zero state, n round trips give the truncation Sn; the converged
-  solution S keeps every reflection.
-- **Hardware.** The kernels run unchanged on the CPU and on CUDA GPUs; on the GPU, the
+- **Hierarchy.** From a zero state, n round trips give the truncation Sn, and the
+  converged solution S keeps every reflection.
+- **Hardware.** The kernels run unchanged on the CPU and on CUDA GPUs. On the GPU, the
   round trip is replayed from a CUDA graph, and the Krylov basis can be stored in half
   precision.
 - **Gradients.** The scalar components are differentiable: the gradient of a loss with
@@ -43,7 +43,7 @@ using Pkg
 Pkg.add(url = "https://github.com/anscoil/FPSS.jl")
 ```
 
-For the GPU, add CUDA.jl to the environment; the extension of FPSS.jl loads with it.
+For the GPU, add CUDA.jl to the environment, and the extension of FPSS.jl loads with it.
 
 ## Where to start
 

@@ -12,8 +12,8 @@ using FPSS
 # All lengths are in the same unit, here the micrometer. A plane wave at normal incidence
 # needs a single pixel: the transverse grid has the size 1 × 1, and its steps do not
 # matter. The incident field is a [`VectorialField`](@ref), built from its transverse
-# electric field, here polarized along x, as the forward modes of the input medium; its
-# magnetic field follows. Vectorial media are given by their permittivity.
+# electric field, here polarized along x, as the forward modes of the input medium, and
+# its magnetic field follows. Vectorial media are given by their permittivity.
 
 n_in, n_slab, n_out, thickness = 1.0, 1.5, 1.0, 0.3
 E, ds = ones(ComplexF64, 1, 1), (1.0, 1.0)
@@ -29,7 +29,7 @@ end
 # one a field zero, and each keeps the field leaving the system through it. The slab is a
 # free propagation in its own medium, and the system inserts the flat interfaces with the
 # outer media. [`propagate`](@ref) solves the fixed point, here by GMRES, and returns the
-# reflected and transmitted fields; [`split_field`](@ref) keeps the backward modes of the
+# reflected and transmitted fields. [`split_field`](@ref) keeps the backward modes of the
 # reflected field in the input medium.
 
 function reflectance(λ)
@@ -56,7 +56,7 @@ maximum(abs.(reflectance.(λs) .- airy.(λs)))
 # With `solver = nothing`, [`propagate`](@ref) replaces the fixed point by plain
 # iterations of the round trip from the current state, zero for a new system:
 # `itmax = n - 1` gives the truncation of n round trips, Sn in the paper. One round trip
-# gives the transmitted field of a multislice method and the single reflections; each
+# gives the transmitted field of a multislice method and the single reflections, and each
 # further round trip adds two orders of reflection.
 
 λ = 0.8

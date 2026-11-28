@@ -6,7 +6,7 @@
     BidirectionalSystem(s_in, components...)
 
 Optical system of the components between the source s_in, at the input (left), and the
-source s_out, at the output (right); without s_out, a source of field zero in the
+source s_out, at the output (right). Without s_out, a source of field zero in the
 reference medium on the right of the last component. Between every two neighbors, the
 system inserts the [`FlatInterface`](@ref) between their reference media. Its fixed
 point, the amplitudes held in the states of the components, is solved by
@@ -331,7 +331,7 @@ end
     fp_solve_adjoint!(s; itmax = 20, rtol = nothing, history = nothing)
 
 Adjoint fixed point of the system, by a Krylov solver or by plain iterations, as
-[`fp_solve!`](@ref) for the fixed point; the adjoint incident fields are those of the
+[`fp_solve!`](@ref) for the fixed point. The adjoint incident fields are those of the
 adjoint sources of the system. Used by the gradient of [`propagate`](@ref).
 """
 function fp_solve_adjoint!(s::BidirectionalSystem, solver::BidirectionalSolver;

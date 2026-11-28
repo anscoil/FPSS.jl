@@ -32,7 +32,7 @@ export make_fft_plans, fft_plan, bfft_plan, compute_ft!, compute_bft!
 Supertype of the fields: [`ScalarField`](@ref) (one direction, for the unidirectional
 components), [`ScalarWaveField`](@ref) (E, ∂zE) and [`VectorialField`](@ref) (E⊥, H⊥),
 for the bidirectional ones. A field is stored in Fourier space over its first two
-dimensions, the transverse grid; its further dimensions hold independent fields (several
+dimensions, the transverse grid, and its further dimensions hold independent fields (several
 incidences or polarizations solved together).
 """
 abstract type AbstractField{U, Nd} end
@@ -291,11 +291,11 @@ end
 
 Modes of a homogeneous medium at every transverse wavevector of the Fourier grid of the
 array u (its first two dimensions, steps ds), at the wavelength λ, in the same length
-unit as ds. The scalar modes take the refractive index n; the vectorial modes the
-permittivity ε: a Number for an isotropic medium (TE and TM modes), a
+unit as ds. The scalar modes take the refractive index n, and the vectorial modes the
+permittivity ε, a Number for an isotropic medium (TE and TM modes), a
 [`ZDecEpsilon`](@ref) or an [`Epsilon`](@ref) for an anisotropic one. Media, sources and
 interfaces accept these objects wherever they accept a medium, which avoids computing
-the modes again; given MediumModes, the constructor returns them unchanged.
+the modes again. Given MediumModes, the constructor returns them unchanged.
 """
 struct MediumModes{B <: AbstractModeBasis, E, S}
     medium::E

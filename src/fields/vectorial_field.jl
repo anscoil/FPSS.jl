@@ -42,7 +42,7 @@ end
     Epsilon(xx, xy, xz, yx, yy, yz, zx, zy, zz)
     Epsilon(A::AbstractMatrix)
 
-Full 3 × 3 permittivity tensor. Its modes in a homogeneous medium are available; the
+Full 3 × 3 permittivity tensor. Its modes in a homogeneous medium are available, but the
 split-step components take [`ZDecEpsilon`](@ref) tensors only.
 """
 struct Epsilon{T}
