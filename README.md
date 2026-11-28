@@ -1,6 +1,7 @@
 # FPSS.jl
 
 [![Documentation](https://img.shields.io/badge/docs-stable-blue.svg)](https://anscoil.github.io/FPSS.jl)
+[![CI](https://github.com/anscoil/FPSS.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/anscoil/FPSS.jl/actions/workflows/CI.yml?query=branch%3Amain)
 
 FPSS.jl is a Julia package for the propagation of optical fields through structures
 sampled in slices, from the beam propagation method to full-wave solutions of Maxwell's
