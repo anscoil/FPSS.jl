@@ -186,35 +186,51 @@ end
 
 """
 Products of GMRES-DR per input polarization (FPSS) and solve times of both codes against
-the side m of the supercell (m × m copies), each code a Dict m => result. Linear m axis,
-logarithmic counts and times with plain ticks, legend below.
+the side m of the supercell (m × m copies). `series` maps (code, layout) to a Dict
+m => vector of results (several random draws at a size: their mean, and their range as
+an error bar). Diagonal layout: solid lines, filled markers; random layouts: dashed
+lines, open markers. Linear m axis, logarithmic counts and times with plain ticks.
 """
-function size_figure(fpss, fdtdx)
-    ms = sort(unique([collect(keys(fpss)); collect(keys(fdtdx))]))
-    fig = Figure(size = (1200, 520))
+function size_figure(series)
+    ms = sort(unique(m for d in values(series) for m in keys(d)))
+    fig = Figure(size = (1200, 560))
+    ticks(v) = (v, string.(v))
     ax1 = Axis(fig[1, 1]; xlabel = "copies per side m",
                ylabel = "products per input polarization", yscale = log10,
-               xticks = (ms, string.(ms)),
-               yticks = ([50, 100, 200, 500, 1000], ["50", "100", "200", "500", "1000"]),
+               xticks = ticks(ms), yticks = ticks([50, 100, 200, 500, 1000, 2000]),
                title = "FPSS, products of GMRES-DR")
     ax2 = Axis(fig[1, 2]; xlabel = "copies per side m",
                ylabel = "time, both inputs (s)", yscale = log10,
-               xticks = (ms, string.(ms)),
-               yticks = ([3, 10, 30, 100, 300, 1000],
-                         ["3", "10", "30", "100", "300", "1000"]),
+               xticks = ticks(ms), yticks = ticks([3, 10, 30, 100, 300, 1000]),
                title = "solve time, GPU")
-    x = sort(collect(keys(fpss)))
-    scatterlines!(ax1, x, [sum(fpss[m]["products"]) / 2 for m in x];
-                  color = CODE_COLOR["FPSS"], markersize = 13, linewidth = 2)
-    for (code, d, marker) in (("FPSS", fpss, :circle), ("FDTDX", fdtdx, :rect))
+    for ((code, layout), d) in sort(collect(series); by = first)
         x = sort(collect(keys(d)))
-        scatterlines!(ax2, x, [d[m]["t_solve"] for m in x]; color = CODE_COLOR[code],
-                      marker, markersize = 13, linewidth = 2, label = code)
+        diagonal = layout === :diagonal
+        style = (; color = CODE_COLOR[code], linewidth = 2,
+                 linestyle = diagonal ? :solid : :dash)
+        mark = (; marker = code == "FPSS" ? :circle : :rect, markersize = 13,
+                color = diagonal ? CODE_COLOR[code] : :white,
+                strokecolor = CODE_COLOR[code], strokewidth = 2)
+        label = "$code, $(diagonal ? "diagonal" : "random") layout"
+        quantities = [(ax2, r -> r["t_solve"])]
+        code == "FPSS" && pushfirst!(quantities, (ax1, r -> sum(r["products"]) / 2))
+        for (ax, f) in quantities
+            draws = [f.(d[m]) for m in x]
+            y = [sum(v) / length(v) for v in draws]
+            spread = findall(v -> length(v) > 1, draws)
+            isempty(spread) ||
+                rangebars!(ax, x[spread], minimum.(draws[spread]),
+                           maximum.(draws[spread]); color = CODE_COLOR[code],
+                           whiskerwidth = 10, linewidth = 1.5)
+            lines!(ax, x, y; style..., label)
+            scatter!(ax, x, y; mark..., label)
+        end
     end
     for ax in (ax1, ax2)
         xlims!(ax, 0, maximum(ms) + 1)
     end
-    Legend(fig[2, 1:2], ax2; orientation = :horizontal, framevisible = false)
+    Legend(fig[2, 1:2], ax2; orientation = :horizontal, nbanks = 2,
+           framevisible = false, merge = true)
     fig
 end
 

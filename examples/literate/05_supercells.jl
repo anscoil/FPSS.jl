@@ -326,45 +326,66 @@ end
 
 # ## The size of the supercell
 #
-# The number of products of GMRES-DR depends on the size of the supercell, whereas the
-# cost of a time step of FDTDX grows as its area. Diagonal supercells of m × m copies,
-# with the angle sets k·180°/m, are solved by both codes for m = 2, 5, 10, 12 and 13.
-# Beyond 10 × 10, the basis of 120 vectors no longer fits on a GPU of 12 GB with one
-# plane stored every five slices, and FPSS stores here one plane every ten slices for
-# all the sizes, as in the second row of the table of costs. The supercells of 2 × 2 and
-# 5 × 5 copies are computed here, the larger ones are stored
-# (examples/supercells/size_probe.jl).
+# The number of products of GMRES-DR depends on the size of the supercell and on its
+# layout, whereas the cost of a time step of FDTDX grows as the area. The diagonal layout
+# alone would mix the two effects: it becomes smoother as it grows, the angle turning by
+# 180°/m from one copy to the next. Random layouts, drawn uniformly from the same ten
+# angles at every size, isolate the size. Both kinds are solved by both codes for m = 2,
+# 5, 10, 12 and 13, with three random draws at 2 and 5, where a few pillars are not
+# representative (the figure shows their mean and their range), and one beyond; the
+# random 10 × 10 supercell is that of the previous sections. Beyond 10 × 10, the basis
+# of 120 vectors no longer fits on a GPU of 12 GB with one plane stored every five
+# slices, and FPSS stores here one plane every ten slices for all the sizes, as in the
+# table of costs. The small diagonal supercells are computed here, the other runs are
+# stored (examples/supercells/size_probe.jl).
 
-sizes = Dict("FPSS" => Dict{Int, Any}(), "FDTDX" => Dict{Int, Any}(10 => diagonal["FDTDX"]))
+sizes = Dict(("FPSS", :diagonal) => Dict{Int, Any}(),
+             ("FDTDX", :diagonal) => Dict{Int, Any}(10 => [diagonal["FDTDX"]]),
+             ("FPSS", :random) => Dict{Int, Any}(10 => [step10[:random]]),
+             ("FDTDX", :random) => Dict{Int, Any}(10 => [random["FDTDX"]]))
 for m in (2, 5)
-    sizes["FPSS"][m] = supercell_case(fpss_name(:diagonal, m, 30, IM0, num.rtol) *
-                                      "_step10"; compute = LIVE, store = LIVE) do
+    sizes["FPSS", :diagonal][m] = [supercell_case(fpss_name(:diagonal, m, 30, IM0,
+                                                            num.rtol) * "_step10";
+                                                  compute = LIVE, store = LIVE) do
         res = solve_supercell(p, num10, :diagonal, m; device, graph = true, release,
                               gpu_memory)
         summarize(res, p)
-    end
-    sizes["FDTDX"][m] = supercell_case(fdtdx_name(:diagonal, m, 30, DFT);
-                                       compute = LIVE) do
+    end]
+    sizes["FDTDX", :diagonal][m] = [supercell_case(fdtdx_name(:diagonal, m, 30, DFT);
+                                                   compute = LIVE) do
         summarize(fdtdx_supercell(p, :diagonal, m), p)
-    end
+    end]
 end
 for m in (10, 12, 13)
-    sizes["FPSS"][m] = read_stored(fpss_name(:diagonal, m, 30, IM0, num.rtol) * "_step10")
-    m == 10 || (sizes["FDTDX"][m] = read_stored(fdtdx_name(:diagonal, m, 30, DFT)))
+    sizes["FPSS", :diagonal][m] = [read_stored(fpss_name(:diagonal, m, 30, IM0,
+                                                         num.rtol) * "_step10")]
+    m == 10 ||
+        (sizes["FDTDX", :diagonal][m] = [read_stored(fdtdx_name(:diagonal, m, 30, DFT))])
 end
-size_figure(sizes["FPSS"], sizes["FDTDX"])
+for (m, draws) in ((2, 1:3), (5, 1:3), (12, 1:1), (13, 1:1))
+    layouts = [Symbol("random_", d) for d in draws]
+    sizes["FPSS", :random][m] = [read_stored(fpss_name(l, m, 30, IM0, num.rtol) *
+                                             "_step10") for l in layouts]
+    sizes["FDTDX", :random][m] = [read_stored(fdtdx_name(l, m, 30, DFT)) for l in layouts]
+end
+size_figure(sizes)
 
-# A unit cell takes about 40 products, and the supercells of 2 × 2, 5 × 5 and 10 × 10
-# copies about 60, 220 and 600. The growth then slows down sharply: about 720 products at
-# 12 × 12 and 735 at 13 × 13. The number of products is thus not a power of the area,
-# and the cost of FPSS beyond 10 × 10 grows mostly through the cost of a product.
+# In both layouts, the number of products grows quickly up to 10 × 10 and slowly beyond:
+# from about 60 to 600 and then 735 per polarization for the diagonal layout, from about
+# 90 to 1430 and then 1620 for the random one. The flattening is therefore not a property
+# of the smooth diagonal layout. From 5 × 5 on, the random layouts need about twice as
+# many products as the diagonal ones: they scatter the light into all the orders, whereas
+# the diagonal layout sends it into two. Beyond 10 × 10, the cost of FPSS grows mostly
+# through the cost of a product, in proportion to the area, except at 13 × 13, where it
+# grows faster, probably because the FFTs of 390 points, a multiple of 13, are slower.
 #
-# FPSS is two to three times faster than FDTDX on the small supercells, and it stays
-# faster up to 13 × 13: 233, 397 and 543 s at 10, 12 and 13, against 303, 523 and 612 s
-# for FDTDX. The gap narrows at 13 × 13 because the cost of a product grows there faster
-# than the area, by 1.9 for an area 1.69 times larger, probably because the FFTs of 390
-# points, a multiple of 13, are slower. Within the memory of this GPU, the two codes do
-# not cross on this layout.
+# The comparison of the times thus depends on the layout. On the diagonal layout, FPSS
+# is two to three times faster than FDTDX on the small supercells, and it stays faster up
+# to 13 × 13: 233, 397 and 543 s at 10, 12 and 13, against 303, 523 and 612 s. On the
+# random layouts, FPSS is faster only on the small supercells, 6 s against 14 s at 2 × 2
+# and 55 s against 75 s at 5 × 5. From 10 × 10 on, FDTDX is faster, by 2.3 times at
+# 10 × 10 and 3 times at 13 × 13: its cost does not depend on the layout, and it even
+# stops earlier on the random ones, whereas FPSS pays for the larger number of products.
 
 # ## Accuracy against time
 #
@@ -446,6 +467,7 @@ relax_table(points)
 # On the GPU, FPSS is faster than FDTDX on the diagonal layout at every size that fits,
 # up to 13 × 13 copies, by two to three times on the small supercells and by 10 to 25 %
 # on the large ones; at 10 × 10, the two codes reach a given accuracy in about the same
-# time. FDTDX is nearly three times faster on the disordered layout. The imaginary part
-# of the reference index is what makes FPSS competitive here: it divides the number of
-# products by four, at no measurable cost in accuracy.
+# time. On random layouts, FPSS is faster only up to about 5 × 5 copies, and FDTDX is two
+# to three times faster from 10 × 10 on. The imaginary part of the reference index is what
+# makes FPSS competitive on the diagonal layout: it divides the number of products by
+# four, at no measurable cost in accuracy.
