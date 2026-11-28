@@ -10,6 +10,7 @@
 #   julia -t auto --project=examples examples/supercells/size_probe.jl random
 #   julia -t auto --project=examples examples/supercells/size_probe.jl fdtdx-random --store
 #   julia -t auto --project=examples examples/supercells/size_probe.jl timing
+#   julia -t auto --project=examples examples/supercells/size_probe.jl relax30 --store
 #
 # The last command checks the stored random layout of notebook 05 (a run of the paper,
 # with FluxOptics) against FPSS, with the settings of the notebook (one plane every five
@@ -21,6 +22,8 @@
 # tolerances 10⁻³ and 10⁻⁴, one after the other in this process, and prints the time of
 # each polarization and per product, to check the time of the strict run of the notebook
 # (142 s for 1114 products, against 53 s for 680 at 10⁻³ in the paper). About 4 min.
+# The command relax30 computes again the strict run at 30 nm of the accuracy study
+# outside the notebook, where its time was 142 s against 81 s here, and stores it.
 #
 # Memory. The basis of 120 vectors of the notebook, one plane stored every five slices,
 # reaches the 11.7 GB of the GPU of the paper just above 10 × 10. A smaller basis would
@@ -40,9 +43,9 @@
 const MODE = isempty(ARGS) ? "estimate" : first(ARGS)
 const STORE = "--store" in ARGS
 const SIZES = [parse(Int, a) for a in ARGS[2:end] if all(isdigit, a)]
-MODE in ("estimate", "fpss", "fdtdx", "random", "fdtdx-random", "timing") ||
-    error("mode: estimate, fpss, fdtdx, random, fdtdx-random or timing")
-MODE in ("estimate", "random", "fdtdx-random", "timing") || !isempty(SIZES) ||
+const MODES = ("estimate", "fpss", "fdtdx", "random", "fdtdx-random", "timing", "relax30")
+MODE in MODES || error("mode: " * join(MODES, ", "))
+MODE in ("estimate", "random", "fdtdx-random", "timing", "relax30") || !isempty(SIZES) ||
     error("give the sizes m, e.g. fpss 10 12 13")
 
 using FPSS
@@ -199,6 +202,17 @@ elseif MODE == "timing"
         @printf("30 nm, rtol %g: %d, %d products; %.1f s and %.1f s (%.3f and %.3f s per ",
                 rtol, res.products..., res.t_pol..., (res.t_pol ./ res.products)...)
         @printf("product); permittivity %.1f s\n", res.t_eps)
+    end
+elseif MODE == "relax30"
+    let n20 = supercell_numerics(; Nx_cell = 20)
+        name = fpss_name(:diagonal, 10, 20, IM0, n20.rtol)
+        unit = read_stored(unit_fpss_name(20, IM0))["T"]
+        warm_up_supercell(p, n20; device = cu, graph = true, release = CUDA.reclaim)
+        res = solve_supercell(p, n20, :diagonal, 10; device = cu, graph = true,
+                              release = CUDA.reclaim, gpu_memory)
+        d = summarize(res, p; unit)
+        @printf("%s: %d, %d products, %.1f s\n", name, d["products"]..., d["t_solve"])
+        STORE && write_stored(name, d)
     end
 elseif MODE == "fdtdx-random"
     let dft = SUPERCELLS["fdtdx"]["dft_tol"]

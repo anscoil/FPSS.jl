@@ -405,17 +405,16 @@ points = [begin
           for (Nx_cell, tol) in runs]
 relax_table(points)
 
-# Each line follows one code at one tolerance, from the pixel of 30 nm on the left to
-# that of 20 nm on the right. The message is that neither code is faster at a given
-# accuracy: the two codes trace nearly the same curves, FDTDX being slightly more
-# accurate on the efficiencies and FPSS on D, by less than a factor of two.
-#
-# On the efficiencies, the accuracy is set by the pixel, and the tolerance hardly
-# matters: relaxing it to 10⁻³ saves about 40 % of the time at the same error. On D, the
-# tolerance matters more. D is a difference of a few percent between two solutions, and a
-# residual of 10⁻³ adds an error comparable with that of the pixel, up to a factor of two
-# at 20 nm. A relaxed tolerance thus suffices when only the far field matters, but the
-# deviation from the locally periodic approximation needs the strict one.
+# The two codes reach comparable accuracies in comparable times. FDTDX has a slight edge
+# on the efficiencies: at a given pixel it is somewhat more accurate, and at the coarsest
+# pixel it is also faster. On D, the two codes agree at the strict tolerance, with errors
+# of 3 to 10×10⁻³ that do not decrease regularly between 30 and 25 nm. On the
+# efficiencies, the error is set by the pixel, from 2 to 3×10⁻² at 30 nm to below 10⁻² at
+# 20 nm, and the tolerance hardly matters. It matters more for D, which is a difference
+# between two solutions: relaxing it to 10⁻³ saves 35 to 50 % of the time, but raises
+# the error on D by a factor of up to 1.6 with FPSS and up to 2.4 with FDTDX. A relaxed
+# tolerance thus suffices when only the far field matters, whereas the deviation from the
+# locally periodic approximation needs the strict one.
 
 # ## Summary
 #
