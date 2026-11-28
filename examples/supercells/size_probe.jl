@@ -1,12 +1,24 @@
-# Diagonal supercells beyond 10 × 10 (size study of notebook 05), outside the notebook,
-# to locate the crossing of the times of FPSS and FDTDX with the same solver for every
-# size: an estimate of the memory first, then the solves, kept in data/ and, with
-# --store, written to supercells/stored/ for the notebook. GPU only.
+# Supercells of the size study of notebook 05, outside the notebook, to compare the times
+# of FPSS and FDTDX with the same solver for every size: an estimate of the memory first,
+# then the solves, kept in data/ and, with --store, written to supercells/stored/ for the
+# notebook. GPU only.
 #
 #   julia -t auto --project=examples examples/supercells/size_probe.jl estimate
 #   julia -t auto --project=examples examples/supercells/size_probe.jl fpss 10 12 13
 #   julia -t auto --project=examples examples/supercells/size_probe.jl fdtdx 12 13
 #   (add --store to write the results to stored/)
+#
+# Random layouts (--layout=random): the diagonal layout becomes smoother as m grows (the
+# angle turns by 180°/m from one copy to the next), so that its products mix the effect
+# of the size with that of the layout. The random layouts keep the angle set k·180°/10 at
+# every size; with --draws=N, N independent draws per size (random_1 .. random_N), for
+# the small sizes, where a single draw of 4 or 25 pillars is not representative. The
+# 10 × 10 point is the random layout of the notebook (stored for both codes).
+#
+#   ... size_probe.jl fpss 2 5 --layout=random --draws=3 --store       (about 4 min)
+#   ... size_probe.jl fpss 12 13 --layout=random --store               (about 45 min)
+#   ... size_probe.jl fdtdx 2 5 --layout=random --draws=3 --store      (about 10 min)
+#   ... size_probe.jl fdtdx 12 13 --layout=random --store              (about 20 min)
 #   julia -t auto --project=examples examples/supercells/size_probe.jl random
 #   julia -t auto --project=examples examples/supercells/size_probe.jl fdtdx-random --store
 #   julia -t auto --project=examples examples/supercells/size_probe.jl timing
@@ -43,6 +55,18 @@
 const MODE = isempty(ARGS) ? "estimate" : first(ARGS)
 const STORE = "--store" in ARGS
 const SIZES = [parse(Int, a) for a in ARGS[2:end] if all(isdigit, a)]
+"""Value of the option --name=value of the command line, or default."""
+function option(name, default)
+    for a in ARGS
+        startswith(a, "--$name=") && return split(a, "="; limit = 2)[2]
+    end
+    default
+end
+const LAYOUTS = let layout = option("layout", "diagonal"),
+                    draws = parse(Int, option("draws", "1"))
+    layout in ("diagonal", "random") || error("--layout=diagonal or --layout=random")
+    layout == "diagonal" ? [:diagonal] : [Symbol("random_", d) for d in 1:draws]
+end
 const MODES = ("estimate", "fpss", "fdtdx", "random", "fdtdx-random", "timing", "relax30")
 MODE in MODES || error("mode: " * join(MODES, ", "))
 MODE in ("estimate", "random", "fdtdx-random", "timing", "relax30") || !isempty(SIZES) ||
@@ -125,13 +149,13 @@ function check_memory(m; settings = num)
     host < 0.92 * free_host_GiB() || error("not enough host memory")
 end
 
-function fpss(m)
+function fpss(m, layout = :diagonal)
     check_memory(m)
-    name = fpss_name(:diagonal, m, 30, IM0, num.rtol) * TAG
+    name = fpss_name(layout, m, 30, IM0, num.rtol) * TAG
     d = supercell_case(name; compute = true, store = STORE) do
         warm_up_supercell(p, num; device = cu, graph = true, release = CUDA.reclaim)
         res = try
-            solve_supercell(p, num, :diagonal, m; device = cu, graph = true,
+            solve_supercell(p, num, layout, m; device = cu, graph = true,
                             release = CUDA.reclaim, gpu_memory)
         catch err
             err isa CUDA.OutOfGPUMemoryError || rethrow()
@@ -144,15 +168,15 @@ function fpss(m)
     d
 end
 
-function fdtdx(m)
+function fdtdx(m, layout = :diagonal)
     # No CUDA call here: a CUDA context in this process would take GPU memory from FDTDX
     @printf("FDTDX %d × %d: estimated %.1f GiB (11.7 GiB on the GPU of the paper)\n", m,
             m, fdtdx_gpu_GiB(m))
     flush(stdout)
-    name = fdtdx_name(:diagonal, m, 30, SUPERCELLS["fdtdx"]["dft_tol"])
+    name = fdtdx_name(layout, m, 30, SUPERCELLS["fdtdx"]["dft_tol"])
     d = try
         supercell_case(name; compute = true, store = STORE) do
-            summarize(fdtdx_supercell(p, :diagonal, m), p)
+            summarize(fdtdx_supercell(p, layout, m), p)
         end
     catch err
         println("FDTDX $m × $m failed (out of GPU memory if RESOURCE_EXHAUSTED above):")
@@ -225,7 +249,7 @@ elseif MODE == "fdtdx-random"
                 d["steps"]..., d["t_solve"], get(d, "gpu_GB", NaN))
     end
 elseif MODE == "fpss"
-    foreach(fpss, SIZES)
+    foreach(((m, l),) -> fpss(m, l), Iterators.product(SIZES, LAYOUTS))
 else
-    foreach(fdtdx, SIZES)
+    foreach(((m, l),) -> fdtdx(m, l), Iterators.product(SIZES, LAYOUTS))
 end

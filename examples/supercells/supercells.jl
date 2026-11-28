@@ -32,23 +32,44 @@ angle_set() = π .* (0:(n_angles() - 1)) ./ n_angles()
     layout_index(layout, m)
 
 Index of the angle of each copy of an m × m supercell, copy k = (j - 1)·m + i:
-(i + j - 2) mod m for :diagonal (angle set k·180°/m), the indices of supercells.toml
-for :random (m = 10, angle set k·180°/10).
+(i + j - 2) mod m for :diagonal (angle set k·180°/m); the indices of supercells.toml for
+:random (m = 10, angle set k·180°/10); for :random_<d> (d = 1, 2, ...), draw d of
+uniform random indices in the set k·180°/10, for any m (random_draw).
 """
 function layout_index(layout::Symbol, m)
+    name = string(layout)
     if layout === :diagonal
         vec([mod(i + j - 2, m) for i in 1:m, j in 1:m])
     elseif layout === :random
         m == 10 || throw(ArgumentError("the random layout has 10 × 10 copies"))
         Int.(SUPERCELLS["layouts"]["random_index"])
+    elseif startswith(name, "random_")
+        random_draw(m, parse(Int, name[8:end]))
     else
         throw(ArgumentError("unknown layout $layout"))
     end
 end
 
+"""Random layouts other than that of supercells.toml: draw d of m² indices in
+0 .. n_angles() - 1, from a splitmix64 sequence seeded by (m, d), so that the layouts do
+not depend on the random generator of the Julia version."""
+function random_draw(m, d)
+    state = UInt64(2026) * 0x9e3779b97f4a7c15 + UInt64(1000m + d)
+    map(1:(m * m)) do _
+        state += 0x9e3779b97f4a7c15
+        z = state
+        z = (z ⊻ (z >> 30)) * 0xbf58476d1ce4e5b9
+        z = (z ⊻ (z >> 27)) * 0x94d049bb133111eb
+        Int(mod(z ⊻ (z >> 31), UInt64(n_angles())))
+    end
+end
+
+"""True for the random layouts (angle set k·180°/10 whatever m)."""
+is_random(layout::Symbol) = startswith(string(layout), "random")
+
 """Angles of the copies (radians)."""
 function copy_angles(layout::Symbol, m)
-    n = layout === :random ? n_angles() : m
+    n = is_random(layout) ? n_angles() : m
     π .* layout_index(layout, m) ./ n
 end
 
