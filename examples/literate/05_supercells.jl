@@ -312,13 +312,20 @@ end
 
 # ## The size of the supercell
 #
-# The number of products of GMRES-DR grows with the area of the supercell, whereas the
-# cost of FDTDX grows as the area at a fixed number of time steps. Diagonal supercells of
-# 2 × 2 and 5 × 5 copies, with the angle sets k·180°/m, are solved by both codes; the
-# 10 × 10 point is the diagonal supercell above.
+# The number of products of GMRES-DR depends on the size of the supercell, whereas the
+# cost of a time step of FDTDX grows as its area. Diagonal supercells of m × m copies,
+# with the angle sets k·180°/m, are solved by both codes for m = 2, 5, 10, 12 and 13.
+# Beyond 10 × 10, the basis of 120 vectors no longer fits on a GPU of 12 GB with one
+# plane stored every five slices. FPSS then stores one plane every ten slices, which
+# halves each vector of the basis without changing the products: 612 and 589 at 10 × 10,
+# against 615 and 599. This larger step changes the efficiencies by at most 5×10⁻³, a
+# third of the difference between the codes. The 10 × 10 supercell is shown with both
+# steps; the supercells of 2 × 2 and 5 × 5 copies are computed here, the others are
+# stored (examples/supercells/size_probe.jl).
 
 sizes = Dict("FPSS" => Dict{Int, Any}(10 => diagonal["FPSS"]),
-             "FDTDX" => Dict{Int, Any}(10 => diagonal["FDTDX"]))
+             "FDTDX" => Dict{Int, Any}(10 => diagonal["FDTDX"]),
+             "FPSS, step 10" => Dict{Int, Any}())
 for m in (2, 5)
     sizes["FPSS"][m] = supercell_case(fpss_name(:diagonal, m, 30, IM0, num.rtol);
                                       compute = LIVE) do
@@ -331,13 +338,26 @@ for m in (2, 5)
         summarize(fdtdx_supercell(p, :diagonal, m), p)
     end
 end
-size_figure(sizes["FPSS"], sizes["FDTDX"])
+for m in (10, 12, 13)
+    sizes["FPSS, step 10"][m] = read_stored(fpss_name(:diagonal, m, 30, IM0, num.rtol) *
+                                            "_step10")
+    m == 10 || (sizes["FDTDX"][m] = read_stored(fdtdx_name(:diagonal, m, 30, DFT)))
+end
+size_figure(sizes; dft_tol = DFT)
 
-# A unit cell takes about 40 products; the supercells of 2 × 2, 5 × 5 and 10 × 10 copies
-# take about 60, 220 and 600, a growth of roughly m^1.4 for m × m copies. This growth,
-# rather than the cost of a round trip, decides the comparison with FDTDX. FPSS is two to
-# three times faster on the small supercells, and the two codes cross near 10 × 10 copies
-# for this layout.
+# A unit cell takes about 40 products, and the supercells of 2 × 2, 5 × 5 and 10 × 10
+# copies about 60, 220 and 600. The growth then slows down sharply: about 720 products at
+# 12 × 12 and 735 at 13 × 13. The number of products is thus not a power of the area,
+# and the cost of FPSS beyond 10 × 10 grows mostly through the cost of a product.
+#
+# FPSS is two to three times faster than FDTDX on the small supercells, and it stays
+# faster up to 13 × 13: with the larger storage step, 233, 397 and 543 s at 10, 12 and
+# 13, against 303, 523 and 612 s for FDTDX. The gap narrows at 13 × 13 because the cost
+# of a product grows there faster than the area, by 1.9 for an area 1.69 times larger,
+# probably because the FFTs of 390 points, a multiple of 13, are slower. Moreover, FDTDX
+# stops at its largest simulated time, 100 periods, before reaching its tolerance at
+# 12 × 12 and 13 × 13 (open squares), so that its times are lower bounds there. Within
+# the memory of this GPU, the two codes do not cross on this layout.
 
 # ## Accuracy against time
 #
@@ -414,8 +434,9 @@ relax_figure(points)
 # show that the locally periodic approximation holds to a few percent when neighbors
 # vary smoothly, as in a deflector, and fails when they are disordered.
 #
-# On the GPU, the two codes cost about the same on the diagonal supercell, and they reach
-# a given accuracy in about the same time. FPSS is faster on smaller supercells, FDTDX on
-# disordered layouts. The imaginary part of the reference index is what makes FPSS
+# On the GPU, FPSS is faster than FDTDX on the diagonal layout at every size that fits,
+# up to 13 × 13 copies, by two to three times on the small supercells and by 10 to 25 %
+# on the large ones; at 10 × 10, the two codes reach a given accuracy in about the same
+# time. FDTDX is nearly three times faster on the disordered layout. The imaginary part of the reference index is what makes FPSS
 # competitive here: it divides the number of products by four, at no measurable cost in
 # accuracy.

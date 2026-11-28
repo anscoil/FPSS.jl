@@ -193,24 +193,60 @@ function gauge_figure(cases)
     fig
 end
 
-"""Products of GMRES-DR (FPSS) and solve times of both codes against the side m of the
-supercell (m × m copies)."""
-function size_figure(fpss, fdtdx)
-    ms = sort(collect(keys(fpss)))
-    ticks = (ms, string.(ms))
-    fig = Figure(size = (1100, 460))
+"""
+Products of GMRES-DR per input polarization (FPSS) and solve times of both codes against
+the side m of the supercell (m × m copies), from `sizes`: "FPSS" and "FPSS, step 10"
+(one stored plane every 5 or 10 slices) and "FDTDX", each a Dict m => result. Open
+squares: FDTDX stopped at its largest time before its DFT changed by less than dft_tol.
+Linear m axis, logarithmic counts and times with plain ticks.
+"""
+function size_figure(sizes; dft_tol)
+    ms = sort(unique(m for d in values(sizes) for m in keys(d)))
+    fig = Figure(size = (1200, 540))
     ax1 = Axis(fig[1, 1]; xlabel = "copies per side m",
-               ylabel = "products per polarization", xscale = log10, yscale = log10,
-               xticks = ticks, title = "FPSS")
-    scatterlines!(ax1, ms, [sum(fpss[m]["products"]) / 2 for m in ms]; color = COLORS[1],
-                  markersize = 12)
-    ax2 = Axis(fig[1, 2]; xlabel = "copies per side m", ylabel = "time, both inputs (s)",
-               xscale = log10, yscale = log10, xticks = ticks, title = "solve time, GPU")
-    for (code, d) in (("FPSS", fpss), ("FDTDX", fdtdx))
-        scatterlines!(ax2, ms, [d[m]["t_solve"] for m in ms]; color = CODE_COLOR[code],
-                      markersize = 12, label = code)
+               ylabel = "products per input polarization", yscale = log10,
+               xticks = (ms, string.(ms)), yticks = ([50, 100, 200, 500, 1000],
+                                                    ["50", "100", "200", "500", "1000"]),
+               title = "FPSS, products of GMRES-DR")
+    ax2 = Axis(fig[1, 2]; xlabel = "copies per side m",
+               ylabel = "time, both inputs (s)", yscale = log10,
+               xticks = (ms, string.(ms)),
+               yticks = ([3, 10, 30, 100, 300, 1000],
+                         ["3", "10", "30", "100", "300", "1000"]),
+               title = "solve time, GPU")
+    fpss_style = Dict("FPSS" => (; linestyle = :solid, filled = true,
+                                 label = "FPSS, one plane stored every 5 slices"),
+                      "FPSS, step 10" => (; linestyle = :dash, filled = false,
+                                          label = "FPSS, one plane stored every 10 slices"))
+    for key in ("FPSS", "FPSS, step 10")
+        d, st = sizes[key], fpss_style[key]
+        x = sort(collect(keys(d)))
+        products = [sum(d[m]["products"]) / 2 for m in x]
+        times = [d[m]["t_solve"] for m in x]
+        for (ax, y) in ((ax1, products), (ax2, times))
+            lines!(ax, x, y; color = CODE_COLOR["FPSS"], linewidth = 2, st.linestyle,
+                   label = st.label)
+            scatter!(ax, x, y; color = st.filled ? CODE_COLOR["FPSS"] : :white,
+                     strokecolor = CODE_COLOR["FPSS"], strokewidth = 2, markersize = 13,
+                     label = st.label)
+        end
     end
-    axislegend(ax2; position = :lt)
+    d = sizes["FDTDX"]
+    x = sort(collect(keys(d)))
+    times = [d[m]["t_solve"] for m in x]
+    converged = [maximum(get(d[m], "dft_change", [0.0])) <= 1.01 * dft_tol for m in x]
+    lines!(ax2, x, times; color = CODE_COLOR["FDTDX"], linewidth = 2, label = "FDTDX")
+    scatter!(ax2, x[converged], times[converged]; color = CODE_COLOR["FDTDX"],
+             marker = :rect, markersize = 13, label = "FDTDX")
+    any(!, converged) &&
+        scatter!(ax2, x[.!converged], times[.!converged]; color = :white, marker = :rect,
+                 strokecolor = CODE_COLOR["FDTDX"], strokewidth = 2, markersize = 13,
+                 label = "FDTDX, stopped at 100 periods")
+    for ax in (ax1, ax2)
+        xlims!(ax, 0, maximum(ms) + 1)
+    end
+    Legend(fig[2, 1:2], ax2; orientation = :horizontal, nbanks = 2,
+           framevisible = false, merge = true)
     fig
 end
 
