@@ -11,14 +11,16 @@
 # which FDTDX was faster in notebook 05.
 #
 # **Sequences of problems.** Each sequence starts from a layout and holds five more
-# problems; from one problem to the next, every pillar turns by a random angle, drawn
-# from a normal law of root-mean-square value δ, as in the steps of an optimization. The
-# steps range from 0.02°, the end of a gradient descent, to 2°. Three layouts are used:
-# a unit cell of one pillar at θ = 0, the diagonal supercell of 5 × 5 pillars of
-# notebook 05, and its random supercell of 10 × 10 pillars.
+# problems; from one problem to the next, every pillar turns by its own random angle,
+# drawn from a normal law of zero mean and standard deviation δ, as in the steps of an
+# optimization. The steps δ range from 0.02°, the end of a gradient descent, to 2°.
+# Three layouts are used: a unit cell of one pillar at θ = 0, the diagonal supercell of
+# 5 × 5 pillars of notebook 05, and its random supercell of 10 × 10 pillars.
 #
-# **Measures.** Each problem is solved twice by GMRES-DR, for an input along x: from a
-# zero state (cold) and from the solution of the previous problem (warm). For the
+# **Measures.** Each problem is solved twice by GMRES-DR, from a zero state (cold) and
+# from the solution of the previous problem (warm), for a single input polarization,
+# along x: the warm start acts on each polarization alike, and the times below are those
+# of one solve, half of those of notebook 05, which solved both polarizations. For the
 # comparison to hold at equal accuracy, the warm solve aims at the absolute residual
 # that the cold solve reaches on the same problem, that is, the relative tolerance 10⁻⁴
 # times the norm of its right-hand side. The largest difference between the zero orders
@@ -104,8 +106,9 @@ gain_figure(results)
 #
 # In notebook 05, FDTDX solved the random 10 × 10 supercell nearly three times faster
 # than FPSS from a zero state. Within a sequence of nearby problems, the comparison
-# changes. The time of FDTDX below is that of its run of notebook 05 for the input along
-# x, which needs 4736 of its 10425 time steps.
+# changes. All the times below are those of one input polarization, along x; that of
+# FDTDX is its run of notebook 05 for this input, 4736 of its 10425 time steps for both
+# polarizations.
 
 fdtdx_random = read_stored(fdtdx_name(:random, 10, 30, SUPERCELLS["fdtdx"]["dft_tol"]))
 t_fdtdx = fdtdx_random["t_solve"] * fdtdx_random["steps"][1] / sum(fdtdx_random["steps"])

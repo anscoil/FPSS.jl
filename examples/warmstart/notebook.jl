@@ -13,7 +13,7 @@ function gain_figure(results)
     δs = sort(unique(δ for r in values(results) for δ in keys(r)))
     fig = Figure(size = (800, 520))
     ax = Axis(fig[1, 1]; xscale = log10, yscale = log10,
-              xlabel = "step of each pillar between problems (degrees, rms)",
+              xlabel = "δ, standard deviation of the turn of each pillar (degrees)",
               ylabel = "products, cold / warm", title = "gain of the warm start",
               xticks = (δs, [@sprintf("%g", δ) for δ in δs]),
               yticks = ([1, 2, 5, 10], ["1", "2", "5", "10"]))
@@ -37,8 +37,8 @@ function random_time_figure(r, t_fpss_cold, t_fdtdx)
     x = sort(collect(keys(r)))
     fig = Figure(size = (800, 520))
     ax = Axis(fig[1, 1]; xscale = log10,
-              xlabel = "step of each pillar between problems (degrees, rms)",
-              ylabel = "time of a solve, input along x (s)",
+              xlabel = "δ, standard deviation of the turn of each pillar (degrees)",
+              ylabel = "time of a solve, one input polarization (s)",
               title = "random 10 × 10 supercell, GPU",
               xticks = (x, [@sprintf("%g", δ) for δ in x]))
     scatterlines!(ax, x, [step_mean(r[δ]["warm_time"]) for δ in x];
