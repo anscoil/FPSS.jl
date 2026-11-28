@@ -1,0 +1,13 @@
+# Warm start on sequences of nearby problems (notebook 06, warmstart.jl): from a base
+# layout, steps + 1 problems, each pillar turned by delta·ξ (ξ normal, MersenneTwister
+# seeded) from the previous problem, as in the steps of an optimization; input along x.
+# The settings of the supercells of notebook 05 (supercells.toml, [fpss]), for every
+# case, with Im(n0) = 0.1.
+seed = 7
+steps = 5
+
+# Steps (degrees, rms per pillar) of each case
+[deltas]
+unit = [0.05, 0.2, 2.0]               # one pillar at θ = 0 (CPU)
+diagonal = [0.02, 0.05, 0.2, 2.0]     # diagonal 5 × 5 supercell (GPU)
+random = [0.05, 0.2, 2.0]             # random 10 × 10 supercell of notebook 05 (GPU)
