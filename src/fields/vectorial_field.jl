@@ -30,7 +30,7 @@ end
 Permittivity tensor decoupled from z: the transverse block [xx xy; yx yy] and zz, the
 entries xz, yz, zx, zy being zero. This is the tensor of an anisotropic medium with a
 principal axis along z, and the form of the smoothed permittivity of Kottke et al. at
-the walls of a structure invariant along z (see [`smoothed_permittivity`](@ref)).
+the walls of a structure invariant along z (see [`smoothed_permittivity`](@ref FPSS.smoothed_permittivity)).
 """
 struct ZDecEpsilon{T}
     xx::T; xy::T
