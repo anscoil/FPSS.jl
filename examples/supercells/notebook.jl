@@ -53,7 +53,8 @@ function fdtdx_unit(p; Nx_cell = 30, dft_tol = SUPERCELLS["fdtdx"]["dft_tol"])
 end
 
 """A supercell with FDTDX, in the format of solve_supercell (transmitted orders, zero
-order, powers, time of the runs without compilation, steps, change of the DFT)."""
+order, powers, time of the runs without compilation, steps, change of the DFT, peak GPU
+memory)."""
 function fdtdx_supercell(p, layout, m; Nx_cell = 30,
                          dft_tol = SUPERCELLS["fdtdx"]["dft_tol"])
     f = fdtdx_run(p, m, copy_angles(layout, m), [0.0]; Nx_cell, dft_tol,
@@ -63,7 +64,8 @@ function fdtdx_supercell(p, layout, m; Nx_cell = 30,
      T = ComplexF64.(f["T"][1, :, :]),
      T_tot = vec(f["T_tot"][1, :]), R_tot = vec(f["R_tot"][1, :]),
      t_solve = sum(f["t_run"]), steps = round.(Int, vec(f["steps"])),
-     dft_change = vec(f["dft_change"]))
+     dft_change = vec(f["dft_change"]),
+     gpu_GB = haskey(f, "gpu_peak_GB") ? Float64(first(f["gpu_peak_GB"])) : NaN)
 end
 
 # ---------------------------------------------------------------------------------------
@@ -101,26 +103,28 @@ end
 
 """
 Fitted local Jones elements of the copies against their angle, |Txx|² and |Tyx|² for an
-input along x, FPSS and FDTDX (markers, shifted by ∓1.5° so as not to overlap), with the
-unit cells of each code (lines).
+input along x, FPSS (open circles) and FDTDX (dots), with the unit cells of each code
+(lines); legend below the panels.
 """
 function lpa_figure(fits::Dict, units::Dict)
-    fig = Figure(size = (1200, 480))
+    fig = Figure(size = (1200, 540))
+    style = Dict("FPSS" => (; color = :transparent, strokecolor = CODE_COLOR["FPSS"],
+                            strokewidth = 1.5, markersize = 11),
+                 "FDTDX" => (; color = CODE_COLOR["FDTDX"], markersize = 6))
     for (c, (o, i, name)) in enumerate(((1, 1, "|Txx|²"), (2, 1, "|Tyx|²")))
         ax = Axis(fig[1, c]; xlabel = "angle of the pillar (degrees)", ylabel = name,
                   title = "$name, input along x", xticks = 0:36:180)
-        for (code, shift) in (("FPSS", -1.5), ("FDTDX", 1.5))
+        for code in ("FPSS", "FDTDX")
             d, unit = fits[code], units[code]
             set = [rad2deg.(angle_set()); 180.0]
             u = abs2.(unit[:, o, i])
             lines!(ax, set, [u; u[1]]; color = CODE_COLOR[code],
                    label = "$code, unit cells")
             angles = 180 .* d["copy_index"] ./ n_angles()
-            scatter!(ax, angles .+ shift, abs2.(d["T_fit"][:, o, i]);
-                     color = (CODE_COLOR[code], 0.6), markersize = 7,
-                     label = "$code, copies of the supercell")
+            scatter!(ax, angles, abs2.(d["T_fit"][:, o, i]); style[code]...,
+                     label = "$code, pillars of the supercell")
         end
-        c == 1 && axislegend(ax; position = :lb)
+        c == 1 && Legend(fig[2, 1:2], ax; orientation = :horizontal, framevisible = false)
     end
     fig
 end
@@ -145,33 +149,46 @@ function deviation_figure(pairs)
     fig
 end
 
-"""Diffraction efficiencies of the propagating orders, FDTDX against FPSS (circular
-input), one panel per layout."""
-function efficiency_figure(pairs; floor = 1e-5)
-    fig = Figure(size = (1100, 520))
-    for (c, (layout, (a, b))) in enumerate(pairs)
-        ax = Axis(fig[1, c]; aspect = 1, xscale = log10, yscale = log10,
-                  xlabel = "efficiency, FPSS", ylabel = "efficiency, FDTDX",
-                  title = "$layout layout, circular input")
-        lines!(ax, [floor, 1.0], [floor, 1.0]; color = :gray, linestyle = :dash)
-        scatter!(ax, max.(a["eff_circ"], floor), max.(b["eff_circ"], floor);
-                 color = COLORS[1], markersize = 7)
-        limits!(ax, floor, 1, floor, 1)
-    end
+"""Diffraction efficiencies of the propagating orders of one supercell, FDTDX against
+FPSS, for a circular input: one point per order."""
+function efficiency_figure(a, b; title = "random layout, circular input", floor = 5e-6)
+    fig = Figure(size = (620, 560))
+    ax = Axis(fig[1, 1]; aspect = 1, xscale = log10, yscale = log10,
+              xlabel = "efficiency of the order, FPSS",
+              ylabel = "efficiency of the order, FDTDX", title)
+    lines!(ax, [floor, 1.0], [floor, 1.0]; color = :gray, linestyle = :dash)
+    scatter!(ax, max.(a["eff_circ"], floor), max.(b["eff_circ"], floor);
+             color = (COLORS[1], 0.7), markersize = 8)
+    limits!(ax, floor, 1, floor, 1)
     fig
 end
 
-"""Residual estimate of GMRES-DR against the products, relative to its first value, for
-each imaginary part of the reference index (input along x)."""
+"""
+Residual of GMRES-DR against the products, relative to the norm of the right-hand side,
+for each imaginary part of the reference index (input along x). The lines are the
+estimates of the solver; the marker is the true residual, computed once the estimate
+reaches the tolerance, from which the solver restarts when it is still too large.
+"""
 function gauge_figure(cases)
     fig = Figure(size = (900, 520))
-    ax = Axis(fig[1, 1]; xlabel = "products", ylabel = "relative residual estimate",
+    ax = Axis(fig[1, 1]; xlabel = "products", ylabel = "relative residual",
               yscale = log10, title = "diagonal supercell, input along x")
     for (k, (im0, d)) in enumerate(cases)
-        h = d["history"][1]
-        lines!(ax, 1:length(h), h ./ h[1]; color = COLORS[k], linewidth = 2,
-               label = "Im(n0) = $(fmt(im0))")
+        h = d["history"][1] ./ d["history"][1][1]
+        check = findfirst(j -> h[j] > 3h[j - 1], 2:length(h))
+        if isnothing(check)
+            lines!(ax, 0:(length(h) - 1), h; color = COLORS[k], linewidth = 2,
+                   label = "Im(n0) = $(fmt(im0))")
+        else
+            c = check + 1                             # index of the true residual
+            lines!(ax, 0:(c - 2), h[1:(c - 1)]; color = COLORS[k], linewidth = 2,
+                   label = "Im(n0) = $(fmt(im0))")
+            lines!(ax, (c - 1):(length(h) - 1), h[c:end]; color = COLORS[k],
+                   linewidth = 2)
+            scatter!(ax, [c - 1], [h[c]]; color = COLORS[k], markersize = 11)
+        end
     end
+    scatter!(ax, [NaN], [NaN]; color = :gray40, markersize = 11, label = "true residual")
     axislegend(ax; position = :rt)
     fig
 end
@@ -199,30 +216,43 @@ end
 
 """
 Accuracy against solve time on the diagonal supercell: largest error on the efficiencies
-(x input) and RMS error on D, against the mean of the two runs at 15 nm; filled markers
-for the strict tolerances, open ones for the relaxed ones, labeled by the pixel.
+(x input) and RMS error on D, against the mean of the two runs at 15 nm. One line per code
+and tolerance through the pixels of 30, 25 and 20 nm: solid with filled markers for the
+strict tolerance (10⁻⁴), dashed with open markers for the relaxed one (10⁻³); the pixels
+label the points of the strict tolerance (above for FPSS, below for FDTDX). Linear time
+axis, legend below the panels.
 """
 function relax_figure(points)
-    fig = Figure(size = (1200, 500))
+    fig = Figure(size = (1200, 560))
+    tmax = maximum(q.time for q in points)
     for (c, (key, name)) in enumerate(((:η, "largest error on the efficiencies"),
                                        (:D, "RMS error on D")))
-        ax = Axis(fig[1, c]; xlabel = "solve time, both inputs (s)", ylabel = name,
-                  xscale = log10, yscale = log10, title = name)
+        ys = [getproperty(q, key) for q in points]
+        ax = Axis(fig[1, c]; xlabel = "solve time, both inputs, GPU (s)", ylabel = name,
+                  yscale = log10, title = name)
         for code in ("FPSS", "FDTDX"), strict in (true, false)
-            s = filter(q -> q.code == code && q.strict == strict, points)
+            s = sort(filter(q -> q.code == code && q.strict == strict, points);
+                     by = q -> -q.pixel)
             isempty(s) && continue
-            scatter!(ax, [q.time for q in s], [getproperty(q, key) for q in s];
-                     color = strict ? CODE_COLOR[code] : :white,
+            xs, y = [q.time for q in s], [getproperty(q, key) for q in s]
+            label = "$code, tolerance " * (strict ? "10⁻⁴" : "10⁻³")
+            lines!(ax, xs, y; color = CODE_COLOR[code], linewidth = 2,
+                   linestyle = strict ? :solid : :dash, label)
+            scatter!(ax, xs, y; color = strict ? CODE_COLOR[code] : :white,
                      strokecolor = CODE_COLOR[code], strokewidth = 2, markersize = 13,
-                     marker = code == "FPSS" ? :circle : :rect,
-                     label = "$code, " * (strict ? "tolerance 10⁻⁴" : "tolerance 10⁻³"))
+                     marker = code == "FPSS" ? :circle : :rect, label)
+            strict || continue
+            above = code == "FPSS"            # FPSS labels above, FDTDX below
             for q in s
                 text!(ax, q.time, getproperty(q, key); text = "$(q.pixel) nm",
-                      fontsize = 14, align = (:left, :bottom), offset = (7, 5),
-                      color = CODE_COLOR[code])
+                      fontsize = 16, align = (:left, above ? :bottom : :top),
+                      offset = (8, above ? 6 : -6), color = CODE_COLOR[code])
             end
         end
-        c == 1 && axislegend(ax; position = :lb)
+        xlims!(ax, 0, 1.18 * tmax)
+        ylims!(ax, minimum(ys) / 1.6, maximum(ys) * 1.8)
+        c == 1 && Legend(fig[2, 1:2], ax; orientation = :horizontal, framevisible = false,
+                         merge = true)
     end
     fig
 end
@@ -244,14 +274,22 @@ function agreement_table(pairs)
     end
 end
 
-"""Times, products, energy balance and memory of the supercell runs."""
+"""
+Times, iterations, energy balance and GPU memory of the supercell runs. Iterations: the
+products of GMRES-DR for FPSS, the time steps for FDTDX, per input polarization. Memory:
+the peak of FDTDX from nvidia-smi, the memory in use after the solve for FPSS (pool of
+CUDA.jl included, equal to the peak from nvidia-smi in the runs of the paper).
+"""
 function cost_table(rows)
-    @printf("%-34s %10s %10s %10s %10s\n", "", "time (s)", "products", "|R+T-1|",
-            "GPU (GB)")
+    @printf("%-20s %9s %22s %9s %14s\n", "", "time (s)", "iterations", "|R+T-1|",
+            "GPU peak (GB)")
     for (label, d) in rows
-        products = haskey(d, "products") ? @sprintf("%d, %d", d["products"]...) : "—"
-        gpu = haskey(d, "gpu_GB") ? @sprintf("%.1f", d["gpu_GB"]) : "—"
-        @printf("%-34s %10.0f %10s %10.1e %10s\n", label, d["t_solve"], products,
+        iterations = haskey(d, "products") ?
+                     @sprintf("%d, %d products", d["products"]...) :
+                     haskey(d, "steps") ? @sprintf("%d, %d steps", d["steps"]...) : "—"
+        memory = get(d, "gpu_GB", get(d, "gpu_peak_GB", NaN))
+        gpu = memory isa Real && isfinite(memory) ? @sprintf("%.1f", memory) : "—"
+        @printf("%-20s %9.0f %22s %9.1e %14s\n", label, d["t_solve"], iterations,
                 d["energy"], gpu)
     end
 end

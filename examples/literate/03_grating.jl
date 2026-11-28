@@ -157,7 +157,8 @@ near_field_figure(maps; titles = [@sprintf("%s, λ = %.4f µm, R = %.2f", s.pol,
 # The grid is refined from 20 to 160 pixels per period, with nz = 3Nx/2 slices, a ratio that
 # keeps the stiffness value s of the next section near 0.33. The reflectance is computed at
 # 66 wavelengths, every 16 nm, and compared with FMMAX using the orders −80 to 80, whose own
-# error is below 10⁻⁵. With the symmetric splitting, the error due to Δz is already
+# error is below 10⁻⁵; the error is the root mean square of R − R_FMMAX over these
+# wavelengths. With the symmetric splitting, the error due to Δz is already
 # negligible at these slice thicknesses, so that the error measured here is that of Δx.
 
 const LAMS_CONV = scan_lambdas(16)    # 66 wavelengths

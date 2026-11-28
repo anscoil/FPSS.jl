@@ -263,11 +263,13 @@ profiles(case_bead; which = :R, models = [:sS, :S])
 error_table(case_bead)
 
 # The bead below the mirror is computed by default on GPU only (`BEAD_MIRROR`). Its
-# converged solutions use GMRES-DR, with a basis of 40 vectors stored in half precision:
-# BiCGStab needs 386 products for vFPSS-S and does not converge for sFPSS-S, whereas
-# GMRES-DR converges in about 70 and 170 products. Below the mirror, the light crosses the
-# bead twice, and the forward models lose the field almost entirely. The converged scalar
-# solution keeps an error of about 16 %, and only the vectorial one stays below 2 %.
+# converged solutions use GMRES-DR, with a basis of 40 vectors stored in half precision.
+# Counted in products, that is, in applications of the round trip to a vector (two per
+# iteration of BiCGStab, one per iteration of GMRES-DR), BiCGStab needs 386 for vFPSS-S
+# and does not converge for sFPSS-S, whereas GMRES-DR converges in about 70 and 170.
+# Below the mirror, the light crosses the bead twice, and the forward models lose the
+# field almost entirely. The converged scalar solution keeps an error of about 16 %, and
+# only the vectorial one stays below 2 %.
 
 if BEAD_MIRROR
     case_bead_mirror = compute(:bead_mirror)

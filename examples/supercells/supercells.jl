@@ -417,12 +417,18 @@ unit_fpss_name(Nx_cell, im) = "unit_fpss_Nx$(Nx_cell)_im$(fmt(im))"
 unit_fdtdx_name(Nx_cell, dft_tol) = "unit_fdtdx_Nx$(Nx_cell)_dft$(fmt(dft_tol))"
 
 """
-    supercell_case(run, name; compute = false, store = false)
+    supercell_case(run, name; compute = false, store = false, live = false)
 
 A result: with `compute`, `run()` (kept in data/ by `cached`, and written to stored/
-with `store`), otherwise the stored result `name` (runs of the paper).
+with `store`), otherwise the stored result `name` (runs of the paper). A stored result
+that does not exist yet is computed and stored when `live` (the GPU is there).
 """
-function supercell_case(run, name; compute::Bool = false, store::Bool = false)
+function supercell_case(run, name; compute::Bool = false, store::Bool = false,
+                        live::Bool = false)
+    if !compute && live && !isfile(joinpath(STORED, name * ".json"))
+        println("stored/$name.json does not exist yet: computed now and stored")
+        compute = store = true
+    end
     compute || return read_stored(name)
     d = cached(run, "supercell_" * name, name)
     store && write_stored(name, d)

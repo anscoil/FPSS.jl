@@ -16,6 +16,11 @@
 # has the scalloped sidewall left by a Bosch etching process: its cross-section narrows and
 # widens six times along the height, following circular arcs 30 nm deep.
 #
+# **Errors.** Each code gives the Jones matrix of the zero-order transmission, T[out, in],
+# normalized so that |T_ij|² is a fraction of the incident power. The error of a result is
+# the largest modulus of its difference with the reference over the four complex elements
+# of T, at a given angle of the pillar.
+#
 # **References.** The errors are measured against FMMAX, an implementation of rigorous
 # coupled-wave analysis, run with many Fourier terms in double precision. These references
 # take from several minutes to half an hour, so that the notebook reads them from

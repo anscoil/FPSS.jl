@@ -13,7 +13,8 @@ DFT of the zero orders changes by less than this over one period), max_time_peri
 Results (npz): thetas, T[k, out, in], R, T_tot, R_tot, T_field[k, p, q, out, in] (all the
 transmitted orders, FFT layout, normalized like T; supercells only), t_run[k, in] (time
 of each run, compilation and reference runs excluded), t_solve, t_compile, t_ref,
-steps, dft_change, grid, cell.
+steps, dft_change, grid, cell, gpu_peak_GB (peak GPU memory of the runs, from nvidia-smi;
+NaN without it).
 """
 import os
 import sys
@@ -22,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import cli, save, select_jax_device  # noqa: E402
+from common import GpuPeak, cli, save, select_jax_device  # noqa: E402
 
 params, output = cli()
 # Memory returned to the device after each run: the supercells nearly fill a 12 GB GPU
@@ -58,11 +59,14 @@ num = dict(Nx=m * int(params["Nx_cell"]), eps="custom", tensor="symmetric",
            max_time=params.get("max_time_periods", 100) * s["lam"], verbosity=1)
 
 thetas = np.deg2rad(np.asarray(params.get("thetas_deg", [0.0]), dtype=float))
-res = pfd.solve_all(thetas, geo, num)
+with GpuPeak() as gpu:
+    res = pfd.solve_all(thetas, geo, num)
 pfd.summary(res)
+print(f"GPU peak: {gpu.peak:.2f} GiB", flush=True)
 keys = ("thetas", "T", "R", "T_tot", "R_tot", "t_run", "t_solve", "t_compile", "t_ref",
         "steps", "dft_change", "grid", "cell")
 out = {k: res[k] for k in keys}
+out["gpu_peak_GB"] = gpu.peak
 if "T_field" in res:
     out["T_field"] = res["T_field"]
 save(output, **out)

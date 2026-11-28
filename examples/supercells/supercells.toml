@@ -46,9 +46,10 @@ im = [0.01, 0.05, 0.1, 0.2]
 [relax]
 # Accuracy against time on the diagonal supercell: [Nx_cell, tolerance] for FPSS (rtol)
 # and FDTDX (dft_tol), at Im(n0) = 0.1; references at Nx_cell 40 (15 nm), with
-# GMRES-DR(40, 20) for FPSS (120 vectors do not fit on a 12 GB GPU there)
-fpss = [[30, 1e-4], [30, 1e-3], [24, 1e-4], [24, 1e-3], [20, 1e-3]]
-fdtdx = [[30, 1e-4], [30, 1e-3], [24, 1e-4], [24, 1e-3], [20, 1e-3]]
+# GMRES-DR(40, 20) for FPSS (120 vectors do not fit on a 12 GB GPU there). The runs at
+# [20, 1e-4] are not in the paper: computed on the first run of the notebook on a GPU.
+fpss = [[30, 1e-4], [30, 1e-3], [24, 1e-4], [24, 1e-3], [20, 1e-4], [20, 1e-3]]
+fdtdx = [[30, 1e-4], [30, 1e-3], [24, 1e-4], [24, 1e-3], [20, 1e-4], [20, 1e-3]]
 reference_Nx_cell = 40
 
 [size]
