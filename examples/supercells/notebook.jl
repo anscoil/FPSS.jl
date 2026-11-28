@@ -188,8 +188,9 @@ end
 Products of GMRES-DR per input polarization (FPSS) and solve times of both codes against
 the side m of the supercell (m × m copies). `series` maps (code, layout) to a Dict
 m => vector of results (several random draws at a size: their mean, and their range as
-an error bar). Diagonal layout: solid lines, filled markers; random layouts: dashed
-lines, open markers. Linear m axis, logarithmic counts and times with plain ticks.
+an error bar, in the legend). Diagonal layout: solid lines, filled markers; random
+layouts: dashed lines, open markers, small enough to leave the bars visible. Linear m
+axis, logarithmic counts and times with plain ticks.
 """
 function size_figure(series)
     ms = sort(unique(m for d in values(series) for m in keys(d)))
@@ -208,7 +209,7 @@ function size_figure(series)
         diagonal = layout === :diagonal
         style = (; color = CODE_COLOR[code], linewidth = 2,
                  linestyle = diagonal ? :solid : :dash)
-        mark = (; marker = code == "FPSS" ? :circle : :rect, markersize = 13,
+        mark = (; marker = code == "FPSS" ? :circle : :rect, markersize = 9,
                 color = diagonal ? CODE_COLOR[code] : :white,
                 strokecolor = CODE_COLOR[code], strokewidth = 2)
         label = "$code, $(diagonal ? "diagonal" : "random") layout"
@@ -221,7 +222,8 @@ function size_figure(series)
             isempty(spread) ||
                 rangebars!(ax, x[spread], minimum.(draws[spread]),
                            maximum.(draws[spread]); color = CODE_COLOR[code],
-                           whiskerwidth = 10, linewidth = 1.5)
+                           whiskerwidth = 12, linewidth = 2,
+                           label = "$code, range of $(maximum(length, draws)) random draws")
             lines!(ax, x, y; style..., label)
             scatter!(ax, x, y; mark..., label)
         end
