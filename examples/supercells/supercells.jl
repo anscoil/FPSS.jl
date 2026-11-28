@@ -175,14 +175,9 @@ function solve_supercell(p, num, layout, m; device = identity, graph = false,
     products, solved = zeros(Int, 2), falses(2)
     history = [Float64[], Float64[]]
     # Untimed: two products on this grid, so that what its first solve sets up once (FFT
-    # plans, kernels, CUDA graph) is not counted in the time; up to 50 s in a long session
-    let system = supercell_system(p, num, m, eps, :x; device)
-        solver = GmresDRSolver(system; memory = num.memory, deflation = num.deflation,
-                               storage = num.storage)
-        Base.CoreLogging.with_logger(Base.CoreLogging.NullLogger()) do
-            propagate(system, solver; itmax = 2, rtol = num.T(num.rtol), graph)
-        end
-    end
+    # plans, kernels, CUDA graph) is not counted in the time; up to 50 s in a long session.
+    # In a function of its own, so that its system and solver are freed before the solves
+    warm_up_grid(p, num, m, eps; device, graph)
     for (j, pol) in enumerate((:x, :y))
         GC.gc(true)
         release()
@@ -215,6 +210,19 @@ function solve_supercell(p, num, layout, m; device = identity, graph = false,
     (; layout, m, copy_index = layout_index(layout, m), T_field,
      T = T_field[1, 1, :, :], T_tot, R_tot, products, solved, history,
      t_solve = sum(times), t_pol = times, t_eps, gpu_GB = maximum(memory))
+end
+
+"""Two untimed products on the grid of the supercell (see solve_supercell). Its system
+and solver are local to this function: they are unreachable once it returns, whereas the
+locals of a block inside solve_supercell would stay rooted until its end."""
+@noinline function warm_up_grid(p, num, m, eps; device = identity, graph = false)
+    system = supercell_system(p, num, m, eps, :x; device)
+    solver = GmresDRSolver(system; memory = num.memory, deflation = num.deflation,
+                           storage = num.storage)
+    Base.CoreLogging.with_logger(Base.CoreLogging.NullLogger()) do
+        propagate(system, solver; itmax = 2, rtol = num.T(num.rtol), graph)
+    end
+    nothing
 end
 
 const WARM_SUPERCELL = Ref(false)
