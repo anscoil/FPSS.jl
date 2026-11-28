@@ -7,6 +7,12 @@
 #   julia -t auto --project=examples examples/supercells/size_probe.jl fpss 10 12 13
 #   julia -t auto --project=examples examples/supercells/size_probe.jl fdtdx 12 13
 #   (add --store to write the results to stored/)
+#   julia -t auto --project=examples examples/supercells/size_probe.jl random
+#
+# The last command checks the stored random layout of notebook 05 (a run of the paper,
+# with FluxOptics) against FPSS, with the settings of the notebook (one plane every five
+# slices, 10.2 GB): products, time, zero order, efficiencies and deviation D. It writes
+# nothing to stored/ (about 11 min).
 #
 # Memory. The basis of 120 vectors of the notebook, one plane stored every five slices,
 # reaches the 11.7 GB of the GPU of the paper just above 10 × 10. A smaller basis would
@@ -26,8 +32,10 @@
 const MODE = isempty(ARGS) ? "estimate" : first(ARGS)
 const STORE = "--store" in ARGS
 const SIZES = [parse(Int, a) for a in ARGS[2:end] if all(isdigit, a)]
-MODE in ("estimate", "fpss", "fdtdx") || error("mode: estimate, fpss or fdtdx")
-MODE == "estimate" || !isempty(SIZES) || error("give the sizes m, e.g. fpss 10 12 13")
+MODE in ("estimate", "fpss", "fdtdx", "random") ||
+    error("mode: estimate, fpss, fdtdx or random")
+MODE in ("estimate", "random") || !isempty(SIZES) ||
+    error("give the sizes m, e.g. fpss 10 12 13")
 
 using FPSS
 using CUDA
@@ -95,8 +103,9 @@ function estimate()
 end
 
 """Stops if the estimate exceeds 92 % of the free memory, on the GPU or the host."""
-function check_memory(m)
-    gpu, host = fpss_gpu_GiB(m; SETTINGS.step, SETTINGS.memory), fpss_host_GiB(m, num)
+function check_memory(m; settings = num)
+    gpu = fpss_gpu_GiB(m; settings.step, settings.memory)
+    host = fpss_host_GiB(m, settings)
     @printf("%d × %d: estimated %.1f GiB on the GPU (%.1f free), ", m, m, gpu,
             free_gpu_GiB())
     @printf("%.1f GiB on the host (%.1f free)\n", host, free_host_GiB())
@@ -144,8 +153,35 @@ function fdtdx(m)
     d
 end
 
+"""The random layout with the settings of the notebook, against its stored result."""
+function random_check()
+    nb = supercell_numerics()                    # notebook: step 5, GMRES-DR(120, 80)
+    check_memory(10; settings = nb)
+    name = fpss_name(:random, 10, 30, IM0, nb.rtol)
+    unit = read_stored(unit_fpss_name(30, IM0))["T"]
+    d = supercell_case(name * "_check"; compute = true) do
+        warm_up_supercell(p, nb; device = cu, graph = true, release = CUDA.reclaim)
+        res = solve_supercell(p, nb, :random, 10; device = cu, graph = true,
+                              release = CUDA.reclaim, gpu_memory)
+        summarize(res, p; unit)
+    end
+    ref = read_stored(name)
+    @printf("random 10 × 10        %12s %9s %9s\n", "products", "time (s)", "GPU (GB)")
+    for (label, r) in (("stored (FluxOptics)", ref), ("FPSS, now", d))
+        @printf("%-21s %12s %9.0f %9.1f\n", label, @sprintf("%d, %d", r["products"]...),
+                r["t_solve"], r["gpu_GB"])
+    end
+    @printf("largest differences: zero order %.1e, efficiencies (x) %.1e, ",
+            maximum(abs, d["T"] .- ref["T"]), maximum(abs, d["eff_x"] .- ref["eff_x"]))
+    @printf("(circular) %.1e, D %.1e (RMS of D %.1e)\n",
+            maximum(abs, d["eff_circ"] .- ref["eff_circ"]),
+            maximum(abs, deviation(d) .- deviation(ref)), rms(deviation(ref)))
+end
+
 if MODE == "estimate"
     estimate()
+elseif MODE == "random"
+    random_check()
 elseif MODE == "fpss"
     foreach(fpss, SIZES)
 else
