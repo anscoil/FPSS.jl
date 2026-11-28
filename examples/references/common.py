@@ -92,4 +92,8 @@ class GpuPeak:
 def save(path, **arrays):
     """Numeric arrays only (NPZ.jl does not read numpy strings)."""
     np.savez(path, **{k: np.asarray(v) for k, v in arrays.items()})
-    print(f"written: {path}", flush=True)
+    try:
+        shown = os.path.relpath(path)      # relative to the directory of the notebook
+    except ValueError:                     # another drive (Windows)
+        shown = path
+    print(f"written: {shown}", flush=True)

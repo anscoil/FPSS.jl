@@ -110,7 +110,7 @@ fig
 
 status = mstm_status()
 if status.built && status.tag == "fmt16+order_host"
-    println("MSTM built: ", status.exe)
+    println("MSTM built: ", relpath(status.exe))
 else
     @warn "MSTM is not built: run `python examples/references/build_mstm.py` from the \
            activated conda environment"
