@@ -8,7 +8,8 @@
 # notebooks read; CUDA must be in examples/Project.toml). In Jupyter, start it with
 # FPSS_DEVICE=gpu set, or change DEVICE at the top of the notebook.
 # Executed notebooks run the reference codes: start from the activated conda environment
-# (or set FPSS_PYTHON). The figures and printed outputs are stored in the notebooks.
+# (or set FPSS_PYTHON). The figures and printed outputs are stored in the notebooks, which
+# are also copied to examples/notebooks/ (tracked in git, rendered by the documentation).
 using Literate
 
 const OPTIONS = ("--execute", "--gpu")
@@ -27,5 +28,11 @@ isempty(sources) && error("no Literate source matches $(selected)")
 for file in sources
     println(execute ? "Running " : "Converting ", basename(file))
     t = @elapsed Literate.notebook(file, @__DIR__; execute, credit = false)
-    execute && println("  done in $(round(t; digits = 1)) s")
+    execute || continue
+    println("  done in $(round(t; digits = 1)) s")
+    # Executed notebooks are also kept in notebooks/ (tracked), from which the
+    # documentation renders the tutorials
+    name = splitext(basename(file))[1] * ".ipynb"
+    mkpath(joinpath(@__DIR__, "notebooks"))
+    cp(joinpath(@__DIR__, name), joinpath(@__DIR__, "notebooks", name); force = true)
 end

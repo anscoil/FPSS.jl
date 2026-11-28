@@ -12,3 +12,6 @@ examples/Manifest.toml
 __pycache__/
 *.ipynb_checkpoints
 examples/*.ipynb
+/docs/src/getting_started.md
+/docs/src/tutorials/0*.md
+/docs/src/tutorials/figures/

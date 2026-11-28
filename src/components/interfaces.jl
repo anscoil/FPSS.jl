@@ -170,6 +170,12 @@ end
 mode_count(::Type{<:ScalarModeBasis}) = 1
 mode_count(::Type{<:AbstractModeBasis}) = 2
 
+"""
+    NoInterface()
+
+Identity: what a system puts between two neighbors without reference media
+(unidirectional components).
+"""
 struct NoInterface{M} <: AbstractBidirectionalComponent{M}
     trainability::Val{M}
 end

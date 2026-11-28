@@ -8,10 +8,23 @@
 
 abstract type Trainability end
 
+"""Trainability of a component without parameters to optimize (no activations stored)."""
 struct Static <: Trainability end
 
+"""Trainability of a component whose parameters get a gradient (activations stored)."""
 struct Trainable <: Trainability end
 
+"""
+    AbstractBidirectionalComponent{M}
+
+Supertype of the components of a [`BidirectionalSystem`](@ref), M being
+[`Static`](@ref) or [`Trainable`](@ref). A component implements [`propagate!`](@ref)
+and [`propagate_adjoint!`](@ref) in both directions; a component with a state (the
+amplitudes that it needs from the opposite pass, unknowns of the fixed point) also
+implements `FPSS.alloc_fp_state`, and a component bounded by homogeneous media
+`FPSS.reference_medium` (or its left and right versions), so that the system inserts
+the flat interfaces between neighbors.
+"""
 abstract type AbstractBidirectionalComponent{M <: Trainability} end
 
 """Parameters of a trainable component, as a NamedTuple of arrays."""
@@ -101,6 +114,13 @@ set_sources!(::Any, ::Bool) = nothing
 # The gradient of FluxOptics relies on the projection (see system/chainrules.jl); the one
 # of FPSS does not.
 
+"""
+    AbstractBidirectionalSource{U}
+
+Supertype of the sources at the two ends of a [`BidirectionalSystem`](@ref): a source
+[`emit`](@ref)s a given field into the system and combines it with the field that
+reaches it (see [`VectorialSource`](@ref)).
+"""
 abstract type AbstractBidirectionalSource{U} end
 
 function reference_medium(p::AbstractBidirectionalSource)
@@ -119,10 +139,20 @@ function propagate_adjoint!(u, p::AbstractBidirectionalSource, direction::Direct
     error("$(nameof(typeof(p))) does not implement propagate_adjoint!")
 end
 
+"""
+    emit(source)
+
+Field emitted by the source into the system, at the start of a pass.
+"""
 function emit(p::AbstractBidirectionalSource)
     error("$(nameof(typeof(p))) does not implement emit")
 end
 
+"""
+    get_source(source)
+
+Field given to the source at its construction.
+"""
 function get_source(p::AbstractBidirectionalSource)
     error("$(nameof(typeof(p))) does not implement get_source")
 end

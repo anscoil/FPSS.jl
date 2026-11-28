@@ -1,6 +1,17 @@
 # System: the components between two sources, with a flat interface between the media of
 # every two neighbors; its fixed point, solved by plain iterations or by a Krylov solver.
 
+"""
+    BidirectionalSystem(s_in, s_out, components...)
+    BidirectionalSystem(s_in, components...)
+
+Optical system of the components between the source s_in, at the input (left), and the
+source s_out, at the output (right); without s_out, a source of field zero in the
+reference medium on the right of the last component. Between every two neighbors, the
+system inserts the [`FlatInterface`](@ref) between their reference media. Its fixed
+point, the amplitudes held in the states of the components, is solved by
+[`propagate`](@ref) or [`fp_solve!`](@ref).
+"""
 struct BidirectionalSystem{S1, S2, C, P, A, K}
     s_in::S1
     s_out::S2
@@ -314,6 +325,15 @@ function fp_solve!(s::BidirectionalSystem, ::Nothing; kwargs...)
     fp_solve!(s; itmax = 1, kwargs...)
 end
 
+"""
+    fp_solve_adjoint!(s, solver; n_warm_start = 0, graph = false, resume = false,
+                      kwargs...)
+    fp_solve_adjoint!(s; itmax = 20, rtol = nothing, history = nothing)
+
+Adjoint fixed point of the system, by a Krylov solver or by plain iterations, as
+[`fp_solve!`](@ref) for the fixed point; the adjoint incident fields are those of the
+adjoint sources of the system. Used by the gradient of [`propagate`](@ref).
+"""
 function fp_solve_adjoint!(s::BidirectionalSystem, solver::BidirectionalSolver;
                            n_warm_start = 0, graph::Bool = false, resume::Bool = false,
                            kwargs...)

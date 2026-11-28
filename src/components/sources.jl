@@ -10,6 +10,14 @@ function inject_source_adjoint(m::AbstractModeBasis, direction::Direction,
     Tuple(project_adjoint(m, SVector(∂ψ), direction))
 end
 
+"""
+    ScalarWaveSource(u, n = 1.0)
+
+Source of a [`ScalarWaveField`](@ref) at one end of a system, in the medium of
+refractive index n (or its [`ScalarMediumModes`](@ref)): it emits the modes of u that
+enter the system, and keeps of the field that reaches it the modes that leave the system
+through it. See [`VectorialSource`](@ref).
+"""
 struct ScalarWaveSource{U, M} <: AbstractBidirectionalSource{U}
     u0::ScalarWaveField{U}
     uf::ScalarWaveField{U}
@@ -51,6 +59,16 @@ Base.fill!(p::ScalarWaveSource, u0::ScalarWaveField) = copyto!(p.u0, u0)
 
 get_source(p::ScalarWaveSource) = p.u0
 
+"""
+    VectorialSource(u, ε = 1.0)
+
+Source of a [`VectorialField`](@ref) at one end of a system, in the medium of
+permittivity ε (or its [`VectorialMediumModes`](@ref)). At the input, it emits the
+forward modes of u and keeps the backward modes of the field that reaches it, which
+make the reflected field; at the output, it emits the backward modes of u (zero for a
+field incident from the input only) and keeps the forward modes that reach it, the
+transmitted field.
+"""
 struct VectorialSource{U, M} <: AbstractBidirectionalSource{U}
     u0::VectorialField{U}
     uf::VectorialField{U}

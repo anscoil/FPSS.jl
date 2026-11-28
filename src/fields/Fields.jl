@@ -26,12 +26,29 @@ export decompose, recompose, decompose_adjoint, recompose_adjoint, project, proj
 export Direction, Forward, Backward, isforward, isbackward
 export make_fft_plans, fft_plan, bfft_plan, compute_ft!, compute_bft!
 
+"""
+    AbstractField
+
+Supertype of the fields: [`ScalarField`](@ref) (one direction, for the unidirectional
+components), [`ScalarWaveField`](@ref) (E, ∂zE) and [`VectorialField`](@ref) (E⊥, H⊥),
+for the bidirectional ones. A field is stored in Fourier space over its first two
+dimensions, the transverse grid; its further dimensions hold independent fields (several
+incidences or polarizations solved together).
+"""
 abstract type AbstractField{U, Nd} end
 
+"""
+    Direction
+
+Direction of a pass through a component: [`Forward`](@ref) along +z, [`Backward`](@ref)
+along -z.
+"""
 abstract type Direction end
 
+"""Pass along +z, from the left face of a component to its right face."""
 struct Forward <: Direction end
 
+"""Pass along -z, from the right face of a component to its left face."""
 struct Backward <: Direction end
 
 Base.broadcastable(d::Direction) = Ref(d)
@@ -47,6 +64,20 @@ Base.sign(::Type{Forward}) = 1
 Base.sign(::Type{Backward}) = -1
 Base.sign(::Forward) = 1
 Base.sign(::Backward) = -1
+
+"""
+    isforward(direction)
+
+Whether a [`Direction`](@ref) is [`Forward`](@ref).
+"""
+function isforward end
+
+"""
+    isbackward(direction)
+
+Whether a [`Direction`](@ref) is [`Backward`](@ref).
+"""
+function isbackward end
 
 isforward(::Forward) = true
 isforward(::Backward) = false
@@ -229,6 +260,13 @@ function split_state(m::AbstractModeBasis, ψ::Vararg{Number, N}) where {N}
     Tuple(vcat(Ψ_fwd, Ψ - Ψ_fwd))
 end
 
+"""
+    split_field(u, medium = 1.0) -> (u_fwd, u_bwd)
+
+Split the field u into its forward and backward modes in a homogeneous medium: the
+refractive index for a [`ScalarWaveField`](@ref), the permittivity for a
+[`VectorialField`](@ref), or their [`MediumModes`](@ref). u = u_fwd + u_bwd.
+"""
 function split_field(u::AbstractField, modes::AbstractArray{<:AbstractModeBasis})
     data, rebuild = Functors.functor(u)
     fwd, bwd = map(similar, data), map(similar, data)
@@ -247,6 +285,18 @@ function apply_admittance(m::AbstractModeBasis, direction::Direction,
     Tuple(admittance(m, direction) * SVector(e))
 end
 
+"""
+    ScalarMediumModes(u, ds, λ, n)
+    VectorialMediumModes(u, ds, λ, ε)
+
+Modes of a homogeneous medium at every transverse wavevector of the Fourier grid of the
+array u (its first two dimensions, steps ds), at the wavelength λ, in the same length
+unit as ds. The scalar modes take the refractive index n; the vectorial modes the
+permittivity ε: a Number for an isotropic medium (TE and TM modes), a
+[`ZDecEpsilon`](@ref) or an [`Epsilon`](@ref) for an anisotropic one. Media, sources and
+interfaces accept these objects wherever they accept a medium, which avoids computing
+the modes again; given MediumModes, the constructor returns them unchanged.
+"""
 struct MediumModes{B <: AbstractModeBasis, E, S}
     medium::E
     modes::S
@@ -272,7 +322,9 @@ function MediumModes{B}(u::AbstractArray, ds::NTuple{2, Real}, λ::Real,
     medium
 end
 
+"""Modes of a homogeneous medium for vectorial fields, see [`MediumModes`](@ref)."""
 const VectorialMediumModes = MediumModes{VectorialModeBasis}
+"""Modes of a homogeneous medium for scalar fields, see [`MediumModes`](@ref)."""
 const ScalarMediumModes = MediumModes{ScalarModeBasis}
 
 poynting_density(e, dze) = imag(conj(e) * dze)
@@ -280,6 +332,13 @@ poynting_density(ex, ey, hx, hy) = real(ex * conj(hy) - ey * conj(hx))
 
 function flux_weight end
 
+"""
+    poynting_flux(u)
+
+Flux of the Poynting vector of u along z through the transverse window, for each field of
+the batch (array of size 1 × 1 × batch dimensions), in the normalization of
+[`power`](@ref).
+"""
 function poynting_flux(u::AbstractField)
     T = real(eltype(u))
     data = Tuple(Functors.children(u))
@@ -292,6 +351,15 @@ function directional_fluxes(m::AbstractModeBasis, ψ::Vararg{Number, N}) where {
     (poynting_density(Tuple(Ψ_fwd)...), -poynting_density(Tuple(Ψ - Ψ_fwd)...))
 end
 
+"""
+    power(u, medium = 1.0) -> (P_fwd, P_bwd)
+
+Power carried through the transverse window by the forward and by the backward modes of
+u in a homogeneous medium (refractive index for a [`ScalarWaveField`](@ref),
+permittivity for a [`VectorialField`](@ref), or their [`MediumModes`](@ref)): the
+Poynting fluxes along +z and -z, for each field of the batch. P_fwd - P_bwd is the
+[`poynting_flux`](@ref) of u.
+"""
 function power(u::AbstractField, modes::AbstractArray{<:AbstractModeBasis})
     T = real(eltype(u))
     data = Tuple(Functors.children(u))
@@ -306,12 +374,23 @@ function rescale!(u::AbstractField, s)
     u
 end
 
+"""
+    normalize_power!(u, medium = 1.0, target_power = 1; direction = Forward())
+
+Scale u in place so that the power of its modes of the given direction in the medium
+(see [`power`](@ref)) equals target_power, for each field of the batch.
+"""
 function normalize_power!(u::AbstractField, medium::Union{Number, ScalarMediumModes} = 1.0,
                           target_power = 1; direction::Direction = Forward())
     P_fwd, P_bwd = power(u, medium)
     rescale!(u, sqrt.(target_power ./ (isforward(direction) ? P_fwd : P_bwd)))
 end
 
+"""
+    normalize_poynting!(u, S_out = 1)
+
+Scale u in place so that the modulus of its [`poynting_flux`](@ref) equals S_out.
+"""
 function normalize_poynting!(u::AbstractField, S_out = 1)
     S_in = poynting_flux(u)
     rescale!(u, @. sqrt(abs(S_out / S_in)))
@@ -335,11 +414,36 @@ function FresnelCoefficients(m1::AbstractModeBasis, m2::AbstractModeBasis)
     FresnelCoefficients(basis(m1), basis(m2))
 end
 
+"""
+    transmission(f, direction)
+
+Transmission of the modes crossing the interface in the direction of the pass: from the
+left medium to the right one for [`Forward`](@ref), the reverse for
+[`Backward`](@ref).
+"""
+function transmission end
+
+"""
+    reflection(f, direction)
+
+Reflection that joins the outgoing field of a pass: that of the modes arriving from the
+other side, in the medium where the pass leaves the interface (the right medium for
+[`Forward`](@ref), the left one for [`Backward`](@ref)).
+"""
+function reflection end
+
 transmission(f::FresnelCoefficients, ::Forward) = f.t12
 transmission(f::FresnelCoefficients, ::Backward) = f.t21
 reflection(f::FresnelCoefficients, ::Forward) = f.r21
 reflection(f::FresnelCoefficients, ::Backward) = f.r12
 
+"""
+    compute_fresnel(m1, m2)
+
+Fresnel coefficients of the flat interface between the media of the
+[`MediumModes`](@ref) m1 (left) and m2 (right), for every transverse wavevector: an array
+of coefficients read with [`transmission`](@ref) and [`reflection`](@ref).
+"""
 function compute_fresnel(m1::MediumModes{B}, m2::MediumModes{B}) where {B}
     FresnelCoefficients.(m1.modes, m2.modes)
 end
@@ -352,6 +456,14 @@ include("vectorial_field.jl")
 
 include("fft.jl")
 
+"""
+    electric_field(u)
+    electric_field(u, medium, direction)
+
+Electric field of u in real space: E for a scalar field, (Ex, Ey) for a vectorial one.
+With a medium and a direction, that of its modes of this direction only (see
+[`split_field`](@ref)).
+"""
 electric_field(u::ScalarField) = ifft(u.E, (1, 2))
 electric_field(u::ScalarWaveField) = ifft(u.E, (1, 2))
 electric_field(u::VectorialField) = (ifft(u.Ex, (1, 2)), ifft(u.Ey, (1, 2)))

@@ -1,31 +1,66 @@
 # FPSS.jl
 
+[![Documentation](https://img.shields.io/badge/docs-stable-blue.svg)](https://anscoil.github.io/FPSS.jl)
+
 The fixed-point split-step method (FPSS): bidirectional, scalar and vectorial split-step
 propagation closed by a fixed point, from the beam propagation method to full-wave
-solutions.
+solutions. One forward pass is a multislice method in the manner of the BPM, a few round
+trips add the first reflections, and the converged fixed point keeps them all. The
+kernels run on the CPU and on CUDA GPUs.
 
 Companion code of the paper *From the beam propagation method to full-wave vectorial
 solutions: a fixed-point split-step formulation for tomography and nanophotonics*.
-
-Work in progress.
+FPSS.jl generalizes to bidirectional propagation the unidirectional split-step components
+of [FluxOptics.jl](https://github.com/anscoil/FluxOptics.jl), and is meant to be
+integrated into it.
 
 ## The package
 
-Julia 1.12 or later. For the package alone:
+Julia 1.12 or later:
 
 ```julia
 using Pkg
 Pkg.add(url = "https://github.com/anscoil/FPSS.jl")
 ```
 
-The examples do not need it: their environment uses the package of this repository.
+The reflection of a dielectric slab at normal incidence, a single pixel:
+
+```julia
+using FPSS
+
+λ, E, ds = 0.8, ones(ComplexF64, 1, 1), (1.0, 1.0)       # lengths in µm
+u0 = VectorialField(E, (1, 0), ds, λ, 1.0)                # x-polarized, in the air
+s = BidirectionalSystem(VectorialSource(u0, 1.0), VectorialSource(zero(u0), 1.0),
+                        VectorialPropagator(u0, 0.3, 1.5^2))  # 300 nm of index 1.5
+out = propagate(s, GmresSolver(s); rtol = 1e-12)
+_, r = split_field(out.reflected, 1.0)
+abs2(r.Ex[1])                                             # the Airy reflectance
+```
+
+The [documentation](https://anscoil.github.io/FPSS.jl) gives a
+[getting started](https://anscoil.github.io/FPSS.jl/dev/getting_started/), the
+reference of the API, and the tutorials, which are the notebooks of the paper with their
+results:
+
+| Notebook | Content |
+|:-------- |:------- |
+| [00](examples/notebooks/00_setup.ipynb) | Check of the installation: the reference codes, and a slab against the Airy formula. |
+| [01](examples/notebooks/01_tomography.ipynb) | Spheres in water: the hierarchy of models against the exact Mie solution. |
+| [02](examples/notebooks/02_tomography_cell.ipynb) | A model cell and a cluster of beads: inclusions, multiple scattering, a mirror. |
+| [03](examples/notebooks/03_grating.ipynb) | A resonant grating: resonances, smoothing of the walls, convergence of the solver. |
+| [04](examples/notebooks/04_pillars.ipynb) | Nanopillar unit cells against FMMAX and FDTDX: accuracy and cost. |
+| [05](examples/notebooks/05_supercells.ipynb) | Supercells of 100 pillars against FDTDX: deviations, cost, gauge and size. |
+| [06](examples/notebooks/06_warmstart.ipynb) | Warm start on sequences of nearby problems. |
 
 ## The examples
 
-The notebooks of `examples/` reproduce the results of the paper. They run from a Julia
-kernel, and call the reference codes (FMMAX, FDTDX, MSTM, miepython) as separate Python
-processes, whose results come back to the notebook as Julia arrays. They run on the CPU
-by default; a CUDA GPU is used with `DEVICE = :gpu` in their first cell.
+The notebooks of `examples/` reproduce the results of the paper; `examples/notebooks/`
+holds them as run for the paper, with their outputs. They run from a Julia kernel, and
+call the reference codes (FMMAX, FDTDX, MSTM, miepython) as separate Python processes,
+whose results come back to the notebook as Julia arrays. They run on the CPU by default,
+and on a CUDA GPU with `--gpu` (see below) or `FPSS_DEVICE=gpu` set before starting
+Jupyter. The longest cases come from results stored in the repository, unless a flag at
+the top of the notebook asks for them to be computed again.
 
 ### Installation
 
@@ -62,8 +97,9 @@ by default; a CUDA GPU is used with `DEVICE = :gpu` in their first cell.
    ```
 
    With `--execute`, the notebooks are also run, and saved with their outputs (from the
-   activated conda environment); names select some of them, e.g.
-   `make_notebooks.jl --execute 00 02`.
+   activated conda environment), in `examples/` and in `examples/notebooks/`; names
+   select some of them, e.g. `make_notebooks.jl --execute 00 02`, and `--gpu` runs them
+   on the GPU.
 
 5. **Check**: start Jupyter from the activated conda environment, so that the notebooks
    find its Python (or set `FPSS_PYTHON` to the Python to use):
@@ -92,3 +128,17 @@ julia --project -e 'using Pkg; Pkg.test()'
 The non-regression tests against FluxOptics need its reference outputs,
 `julia --project=/path/to/FluxOptics.jl test/make_reference.jl`; they are skipped
 otherwise.
+
+## Documentation
+
+```
+julia --project=docs -e 'using Pkg; Pkg.instantiate()'
+julia --project=docs docs/make.jl
+```
+
+builds the documentation in `docs/build/`. The getting-started page is run at each
+build; the tutorials are rendered from the executed notebooks of `examples/notebooks/`.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

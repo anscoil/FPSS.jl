@@ -31,6 +31,15 @@ function ScalarMediumModes(u::ScalarWaveField, medium)
     ScalarMediumModes(u.E, u.ds, u.lambda, medium)
 end
 
+"""
+    ScalarWaveField(u, ds, λ, n = 1.0; direction = Forward())
+
+Scalar field (E, ∂zE) of the bidirectional scalar components, from the amplitude u in
+real space (at least two dimensions, the further ones holding independent fields), with
+grid steps ds and wavelength λ in the same length unit: the modes of the given direction
+in the medium of refractive index n (or its [`ScalarMediumModes`](@ref)), ∂zE = ±i·kz·E.
+Stored in Fourier space, in the fields E and dzE.
+"""
 function ScalarWaveField(u::U, ds::NTuple{2, Real}, λ::Real,
                          medium::Union{Number, ScalarMediumModes} = 1.0;
                          direction::Direction = Forward()

@@ -12,10 +12,22 @@ function FixedPointSolver(s::BidirectionalSystem, Workspace; kwargs...)
     BidirectionalSolver(ws, r, Ref(T(0.0)))
 end
 
+"""
+    GmresSolver(system; memory = 20)
+
+Restarted GMRES of Krylov.jl for the fixed point of the system, with a Krylov basis of
+`memory` vectors in the working precision.
+"""
 function GmresSolver(s::BidirectionalSystem; memory = 20)
     FixedPointSolver(s, GmresWorkspace; memory)
 end
 
+"""
+    BicgstabSolver(system)
+
+BiCGStab of Krylov.jl for the fixed point of the system: two products per iteration,
+little memory, but no convergence guarantee on the hard problems.
+"""
 function BicgstabSolver(s::BidirectionalSystem)
     FixedPointSolver(s, BicgstabWorkspace)
 end
@@ -48,6 +60,12 @@ IdrsWorkspace(m, n, S::Type; s = 4) = IdrsWorkspace(S(undef, n), s, IterativeSta
 
 Krylov.solution(ws::IdrsWorkspace) = ws.x
 
+"""
+    IdrsSolver(system; s = 4)
+
+IDR(s) of IterativeSolvers.jl for the fixed point of the system, with a shadow space of
+dimension s.
+"""
 IdrsSolver(system::BidirectionalSystem; s = 4) = FixedPointSolver(system, IdrsWorkspace; s)
 
 function krylov_solve!(solver::BidirectionalSolver{<:IdrsWorkspace},
@@ -70,11 +88,26 @@ Krylov.solution(ws::GmresDRWorkspace) = ws.x
     GmresDRSolver(system; memory = 40, deflation = 20, chunk = 2^12,
                   check_residual = true, storage = nothing, n_tasks = 1)
 
-GMRES-DR for the fixed point of the system (see GmresDRWorkspace). The dimensions of the
-fields after the first two are batch dimensions: their elements are solved
-independently, each with its own basis, iterations and convergence, and every array of
-the state must then start with the dimensions of the fields. Without batch dimension,
-the state is a single problem, whatever its arrays.
+GMRES with deflated restarting for the fixed point of the system: a Krylov basis of at
+most `memory` vectors, of which `deflation` harmonic Ritz vectors, approximations of the
+slowest modes, are kept at each restart (0: restarted GMRES). `storage` is the element
+type in which the basis is kept, e.g. `Complex{Float16}`, every product with it being
+computed in the working precision; `nothing` keeps the working precision. With
+`check_residual`, the true residual b - A·x is computed when the residual estimated by
+the solver reaches the tolerance, and the solve restarts from it if it is still too
+large (the estimate drifts from it with a basis in reduced precision). `chunk`: rows of
+the basis processed at once at a restart; `n_tasks`: Julia tasks for the products with
+the basis on the host.
+
+The dimensions of the fields after the first two are batch dimensions: their elements
+are solved independently, each with its own basis, iterations and convergence, and every
+array of the state must then start with the dimensions of the fields. Without batch
+dimension, the state is a single problem, whatever its arrays.
+
+After a solve, `solver.workspace` holds per element the products made
+(`element_niter`), the convergence (`converged`) and the residual estimates
+(`residuals`). A solve stopped by `itmax` can be continued with `resume = true` (see
+[`fp_solve!`](@ref)).
 """
 function GmresDRSolver(system::BidirectionalSystem; memory = 40, deflation = 20,
                        chunk = 2^12, check_residual = true, storage = nothing,
@@ -118,6 +151,18 @@ end
 
 Krylov.solution(ws::GcrotWorkspace) = ws.x
 
+"""
+    GcrotSolver(system; inner = 30, outer = 30, truncation = :usage, decay = 0.5,
+                storage = nothing)
+
+GCROT for the fixed point of the system: `inner` GMRES steps on the projected operator
+per outer iteration, an outer space of `outer` directions, from which the direction
+least used by the recent corrections (`truncation = :usage`, with a memory `decay`
+between 0 and 1) or the oldest one (`:oldest`) is dropped when it is full. `storage`:
+element type of the stored vectors (e.g. `Complex{Float16}`), the working precision by
+default. With `recycle = true` (keyword of [`fp_solve!`](@ref)), a solve starts from the
+outer space of the previous one, its images recomputed with the new operator.
+"""
 function GcrotSolver(system::BidirectionalSystem; inner = 30, outer = 30,
                      truncation = :usage, decay = 0.5, storage = nothing)
     FixedPointSolver(system, GcrotWorkspace; inner, outer, truncation, decay, storage)

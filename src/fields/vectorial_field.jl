@@ -23,12 +23,28 @@ end
 
 +(b::VectorialField, a::NamedTuple{(:Ex, :Ey, :Hx, :Hy, :ds, :lambda)}) = a + b
 
+"""
+    ZDecEpsilon(xx, xy, yx, yy, zz)
+    ZDecEpsilon(A::AbstractMatrix)
+
+Permittivity tensor decoupled from z: the transverse block [xx xy; yx yy] and zz, the
+entries xz, yz, zx, zy being zero. This is the tensor of an anisotropic medium with a
+principal axis along z, and the form of the smoothed permittivity of Kottke et al. at
+the walls of a structure invariant along z (see [`smoothed_permittivity`](@ref)).
+"""
 struct ZDecEpsilon{T}
     xx::T; xy::T
     yx::T; yy::T
     zz::T
 end
 
+"""
+    Epsilon(xx, xy, xz, yx, yy, yz, zx, zy, zz)
+    Epsilon(A::AbstractMatrix)
+
+Full 3 × 3 permittivity tensor. Its modes in a homogeneous medium are available; the
+split-step components take [`ZDecEpsilon`](@ref) tensors only.
+"""
 struct Epsilon{T}
     xx::T; xy::T; xz::T
     yx::T; yy::T; yz::T
@@ -42,6 +58,11 @@ function Epsilon(xx, xy, xz, yx, yy, yz, zx, zy, zz)
     Epsilon(promote(xx, xy, xz, yx, yy, yz, zx, zy, zz)...)
 end
 
+"""
+    Permittivity
+
+A permittivity: a Number (isotropic), a [`ZDecEpsilon`](@ref) or an [`Epsilon`](@ref).
+"""
 const Permittivity = Union{Number, ZDecEpsilon{<:Number}, Epsilon{<:Number}}
 
 function Epsilon(A::AbstractMatrix)
@@ -68,6 +89,15 @@ function Base.convert(::Type{ZDecEpsilon{T}}, ϵ::ZDecEpsilon) where {T}
     ZDecEpsilon{T}(ϵ.xx, ϵ.xy, ϵ.yx, ϵ.yy, ϵ.zz)
 end
 
+"""
+    permittivity(n::Number)
+    permittivity((nx, ny, nz), R = I)
+    permittivity(A::AbstractMatrix)
+
+Permittivity of a refractive index n (n²), of principal indices (nx, ny, nz) along the
+axes rotated by R (R·diag(n²)·Rᵀ), or of a 3 × 3 tensor: a [`ZDecEpsilon`](@ref) when z
+is a principal axis, an [`Epsilon`](@ref) otherwise.
+"""
 permittivity(n::Number) = n^2
 
 function permittivity(n::NTuple{3, Number}, R::AbstractMatrix = I)
@@ -205,6 +235,19 @@ function VectorialMediumModes(u::VectorialField, medium)
     VectorialMediumModes(u.Ex, u.ds, u.lambda, medium)
 end
 
+"""
+    VectorialField(Ex, Ey, ds, λ, ε = 1.0; direction = Forward())
+    VectorialField(E, (jx, jy), ds, λ, ε = 1.0; direction = Forward())
+
+Vectorial field (Ex, Ey, Hx, Hy) of the bidirectional vectorial components, from the
+transverse electric field in real space (Ex, Ey, or E times the Jones vector
+(jx, jy)), arrays of at least two dimensions, the further ones holding independent
+fields, with grid steps ds and wavelength λ in the same length unit: the modes of the
+given direction in the medium of permittivity ε (or its
+[`VectorialMediumModes`](@ref)), whose magnetic field H⊥ follows from E⊥. H⊥ is in the
+unit of E⊥ (multiplied by the impedance of vacuum), and [`power`](@ref) in that of |E|²
+times an area. Stored in Fourier space.
+"""
 function VectorialField(Ex::U, Ey::U, ds::NTuple{2, Real}, λ::Real,
                         medium::Union{Permittivity, VectorialMediumModes} = 1.0;
                         direction::Direction = Forward()
