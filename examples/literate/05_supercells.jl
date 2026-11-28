@@ -253,12 +253,12 @@ cost_table(["diagonal, FPSS" => diagonal["FPSS"],
 # numbers, 68 MB per vector in half precision, and the 120 vectors of the basis take 8 of
 # the 10 GB, nearly three times the memory of FDTDX. Storing one plane every ten slices
 # instead of five (step 10, stored run) halves each vector, and the memory falls to
-# 5.8 GB. The products do not change, the time even decreases slightly, and the
+# 5.8 GB. The products do not change, the time decreases by about 15 %, and the
 # efficiencies change by at most 5×10⁻³, a third of the difference between the codes:
-# this is what makes room for the larger supercells of the size study below. On the random
-# layout, GMRES-DR needs more than twice as many products, whereas FDTDX, whose cost per
-# time step does not depend on the layout, even stops earlier; it is then nearly three
-# times faster.
+# this is what makes room for the larger supercells of the size study below. On the
+# random layout, GMRES-DR needs more than twice as many products, whereas FDTDX, whose
+# cost per time step does not depend on the layout, even stops earlier; it is then nearly
+# three times faster.
 
 # ## The gauge
 #
