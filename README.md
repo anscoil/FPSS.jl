@@ -2,17 +2,27 @@
 
 [![Documentation](https://img.shields.io/badge/docs-stable-blue.svg)](https://anscoil.github.io/FPSS.jl)
 
-The fixed-point split-step method (FPSS): bidirectional, scalar and vectorial split-step
-propagation closed by a fixed point, from the beam propagation method to full-wave
-solutions. One forward pass is a multislice method in the manner of the BPM, a few round
-trips add the first reflections, and the converged fixed point keeps them all. The
-kernels run on the CPU and on CUDA GPUs.
+FPSS.jl is a Julia package for the propagation of optical fields through structures
+sampled in slices, from the beam propagation method to full-wave solutions of Maxwell's
+equations. It implements the fixed-point split-step method (FPSS), in which the field is
+propagated slice by slice in both directions, for scalar and vectorial fields, and the
+amplitudes travelling backward are found as the fixed point of a round trip through the
+structure.
 
-Companion code of the paper *From the beam propagation method to full-wave vectorial
-solutions: a fixed-point split-step formulation for tomography and nanophotonics*.
-FPSS.jl generalizes to bidirectional propagation the unidirectional split-step components
-of [FluxOptics.jl](https://github.com/anscoil/FluxOptics.jl), and is meant to be
-integrated into it.
+The same computation thus covers a hierarchy of models. A single forward pass is a
+multislice method in the manner of the beam propagation method; a few round trips add
+the first reflections, which these methods neglect; and the converged fixed point keeps
+every reflection and every interaction between the slices, as a full-wave solver does.
+The fixed point is solved by Krylov methods, and the kernels run unchanged on the CPU and
+on CUDA GPUs, which makes structures of millions of unknowns, such as tomographic samples
+or metasurfaces of a hundred nanopillars, tractable on a single graphics card.
+
+FPSS.jl is the companion code of the paper *From the beam propagation method to
+full-wave vectorial solutions: a fixed-point split-step formulation for tomography and
+nanophotonics*, whose results its notebooks reproduce. It generalizes to bidirectional
+propagation the unidirectional split-step components of
+[FluxOptics.jl](https://github.com/anscoil/FluxOptics.jl), a library of differentiable
+optical simulation, into which it is meant to be integrated.
 
 ## The package
 
