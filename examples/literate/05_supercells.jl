@@ -332,12 +332,12 @@ end
 # 180°/m from one copy to the next. Random layouts, drawn uniformly from the same ten
 # angles at every size, isolate the size. Both kinds are solved by both codes for m = 2,
 # 5, 10, 12 and 13, with three random draws at 2 and 5, where a few pillars are not
-# representative (side by side in the figure, the line going through their mean), and
-# one beyond; the random 10 × 10 supercell is that of the previous sections. Beyond
-# 10 × 10, the basis of 120 vectors no longer fits on a GPU of 12 GB with one plane
-# stored every five slices, and FPSS stores here one plane every ten slices for all the
-# sizes, as in the table of costs. The small diagonal supercells are computed here, the
-# other runs are stored (examples/supercells/size_probe.jl).
+# representative (the figure shows their mean), and one beyond; the random 10 × 10
+# supercell is that of the previous sections. Beyond 10 × 10, the basis of 120 vectors
+# no longer fits on a GPU of 12 GB with one plane stored every five slices, and FPSS
+# stores here one plane every ten slices for all the sizes, as in the table of costs.
+# The small diagonal supercells are computed here, the other runs are stored
+# (examples/supercells/size_probe.jl).
 
 sizes = Dict(("FPSS", :diagonal) => Dict{Int, Any}(),
              ("FDTDX", :diagonal) => Dict{Int, Any}(10 => [diagonal["FDTDX"]]),
@@ -372,8 +372,9 @@ size_figure(sizes)
 
 # In both layouts, the number of products grows quickly up to 10 × 10 and slowly beyond:
 # from about 60 to 600 and then 735 per polarization for the diagonal layout, from about
-# 90 to 1430 and then 1620 for the random one. The flattening is therefore not a property
-# of the smooth diagonal layout. From 5 × 5 on, the random layouts need about twice as
+# 90 to 1430 and then 1620 for the random one; the three draws differ by less than 10 %
+# at 2 × 2 and by up to 20 % at 5 × 5. The flattening is therefore not a property of the
+# smooth diagonal layout. From 5 × 5 on, the random layouts need about twice as
 # many products as the diagonal ones: they scatter the light into all the orders, whereas
 # the diagonal layout sends it into two. Beyond 10 × 10, the cost of FPSS grows mostly
 # through the cost of a product, in proportion to the area, except at 13 × 13, where it

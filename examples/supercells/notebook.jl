@@ -187,10 +187,9 @@ end
 """
 Products of GMRES-DR per input polarization (FPSS) and solve times of both codes against
 the side m of the supercell (m × m copies). `series` maps (code, layout) to a Dict
-m => vector of results: several random draws at a size are drawn side by side, the line
-going through their mean. Diagonal layout: solid lines, filled markers; random layouts:
-dashed lines, open markers. Linear m axis, logarithmic counts and times with plain
-ticks.
+m => vector of results, several random draws at a size being shown by their mean.
+Diagonal layout: solid lines, filled markers; random layouts: dashed lines, open
+markers. Linear m axis, logarithmic counts and times with plain ticks.
 """
 function size_figure(series)
     ms = sort(unique(m for d in values(series) for m in keys(d)))
@@ -216,12 +215,9 @@ function size_figure(series)
         time = (ax2, r -> r["t_solve"])
         quantities = code == "FPSS" ? ((ax1, r -> sum(r["products"]) / 2), time) : (time,)
         for (ax, f) in quantities
-            draws = [f.(d[m]) for m in x]
-            lines!(ax, x, [sum(v) / length(v) for v in draws]; style..., label)
-            # each draw, side by side when there are several at a size
-            xs = reduce(vcat, [m .+ 0.3 .* ((1:length(v)) .- (length(v) + 1) / 2)
-                               for (m, v) in zip(x, draws)])
-            scatter!(ax, xs, reduce(vcat, draws); mark..., label)
+            y = [sum(f, d[m]) / length(d[m]) for m in x]     # mean of the draws
+            lines!(ax, x, y; style..., label)
+            scatter!(ax, x, y; mark..., label)
         end
     end
     for ax in (ax1, ax2)
