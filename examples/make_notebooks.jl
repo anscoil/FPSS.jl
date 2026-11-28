@@ -11,6 +11,18 @@
 # (or set FPSS_PYTHON). The figures and printed outputs are stored in the notebooks, which
 # are also copied to examples/notebooks/ (tracked in git, rendered by the documentation).
 using Literate
+using JSON
+
+# The figures of Makie are stored twice in an executed notebook, as image/png and as an
+# HTML <img> of the same PNG: the copy kept in notebooks/ drops the HTML one
+function drop_html_images!(path)
+    nb = JSON.parsefile(path)
+    for cell in nb["cells"], out in get(cell, "outputs", [])
+        data = get(out, "data", nothing)
+        data isa AbstractDict && haskey(data, "image/png") && delete!(data, "text/html")
+    end
+    open(io -> write(io, JSON.json(nb)), path, "w")
+end
 
 const OPTIONS = ("--execute", "--gpu")
 for a in ARGS
@@ -35,4 +47,5 @@ for file in sources
     name = splitext(basename(file))[1] * ".ipynb"
     mkpath(joinpath(@__DIR__, "notebooks"))
     cp(joinpath(@__DIR__, name), joinpath(@__DIR__, "notebooks", name); force = true)
+    drop_html_images!(joinpath(@__DIR__, "notebooks", name))
 end
