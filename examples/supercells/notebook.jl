@@ -164,49 +164,38 @@ function efficiency_figure(a, b; title = "random layout, circular input", floor 
 end
 
 """
-Residual of GMRES-DR against the products, relative to the norm of the right-hand side,
-for each imaginary part of the reference index (input along x). The lines are the
-estimates of the solver; the marker is the true residual, computed once the estimate
-reaches the tolerance, from which the solver restarts when it is still too large.
+Residual estimate of GMRES-DR against the products, relative to the norm of the
+right-hand side, for each imaginary part of the reference index (input along x), up to
+its first arrival at the tolerance (the check of the true residual that follows is not
+drawn; its products are in the table).
 """
 function gauge_figure(cases)
     fig = Figure(size = (900, 520))
-    ax = Axis(fig[1, 1]; xlabel = "products", ylabel = "relative residual",
+    ax = Axis(fig[1, 1]; xlabel = "products", ylabel = "relative residual estimate",
               yscale = log10, title = "diagonal supercell, input along x")
     for (k, (im0, d)) in enumerate(cases)
         h = d["history"][1] ./ d["history"][1][1]
         check = findfirst(j -> h[j] > 3h[j - 1], 2:length(h))
-        if isnothing(check)
-            lines!(ax, 0:(length(h) - 1), h; color = COLORS[k], linewidth = 2,
-                   label = "Im(n0) = $(fmt(im0))")
-        else
-            c = check + 1                             # index of the true residual
-            lines!(ax, 0:(c - 2), h[1:(c - 1)]; color = COLORS[k], linewidth = 2,
-                   label = "Im(n0) = $(fmt(im0))")
-            lines!(ax, (c - 1):(length(h) - 1), h[c:end]; color = COLORS[k],
-                   linewidth = 2)
-            scatter!(ax, [c - 1], [h[c]]; color = COLORS[k], markersize = 11)
-        end
+        n = isnothing(check) ? length(h) : check         # last estimate before the check
+        lines!(ax, 0:(n - 1), h[1:n]; color = COLORS[k], linewidth = 2,
+               label = "Im(n0) = $(fmt(im0))")
     end
-    scatter!(ax, [NaN], [NaN]; color = :gray40, markersize = 11, label = "true residual")
     axislegend(ax; position = :rt)
     fig
 end
 
 """
 Products of GMRES-DR per input polarization (FPSS) and solve times of both codes against
-the side m of the supercell (m × m copies), from `sizes`: "FPSS" and "FPSS, step 10"
-(one stored plane every 5 or 10 slices) and "FDTDX", each a Dict m => result. Open
-squares: FDTDX stopped at its largest time before its DFT changed by less than dft_tol.
-Linear m axis, logarithmic counts and times with plain ticks.
+the side m of the supercell (m × m copies), each code a Dict m => result. Linear m axis,
+logarithmic counts and times with plain ticks, legend below.
 """
-function size_figure(sizes; dft_tol)
-    ms = sort(unique(m for d in values(sizes) for m in keys(d)))
-    fig = Figure(size = (1200, 540))
+function size_figure(fpss, fdtdx)
+    ms = sort(unique([collect(keys(fpss)); collect(keys(fdtdx))]))
+    fig = Figure(size = (1200, 520))
     ax1 = Axis(fig[1, 1]; xlabel = "copies per side m",
                ylabel = "products per input polarization", yscale = log10,
-               xticks = (ms, string.(ms)), yticks = ([50, 100, 200, 500, 1000],
-                                                    ["50", "100", "200", "500", "1000"]),
+               xticks = (ms, string.(ms)),
+               yticks = ([50, 100, 200, 500, 1000], ["50", "100", "200", "500", "1000"]),
                title = "FPSS, products of GMRES-DR")
     ax2 = Axis(fig[1, 2]; xlabel = "copies per side m",
                ylabel = "time, both inputs (s)", yscale = log10,
@@ -214,83 +203,45 @@ function size_figure(sizes; dft_tol)
                yticks = ([3, 10, 30, 100, 300, 1000],
                          ["3", "10", "30", "100", "300", "1000"]),
                title = "solve time, GPU")
-    fpss_style = Dict("FPSS" => (; linestyle = :solid, filled = true,
-                                 label = "FPSS, one plane stored every 5 slices"),
-                      "FPSS, step 10" => (; linestyle = :dash, filled = false,
-                                          label = "FPSS, one plane stored every 10 slices"))
-    for key in ("FPSS", "FPSS, step 10")
-        d, st = sizes[key], fpss_style[key]
+    x = sort(collect(keys(fpss)))
+    scatterlines!(ax1, x, [sum(fpss[m]["products"]) / 2 for m in x];
+                  color = CODE_COLOR["FPSS"], markersize = 13, linewidth = 2)
+    for (code, d, marker) in (("FPSS", fpss, :circle), ("FDTDX", fdtdx, :rect))
         x = sort(collect(keys(d)))
-        products = [sum(d[m]["products"]) / 2 for m in x]
-        times = [d[m]["t_solve"] for m in x]
-        for (ax, y) in ((ax1, products), (ax2, times))
-            lines!(ax, x, y; color = CODE_COLOR["FPSS"], linewidth = 2, st.linestyle,
-                   label = st.label)
-            scatter!(ax, x, y; color = st.filled ? CODE_COLOR["FPSS"] : :white,
-                     strokecolor = CODE_COLOR["FPSS"], strokewidth = 2, markersize = 13,
-                     label = st.label)
-        end
+        scatterlines!(ax2, x, [d[m]["t_solve"] for m in x]; color = CODE_COLOR[code],
+                      marker, markersize = 13, linewidth = 2, label = code)
     end
-    d = sizes["FDTDX"]
-    x = sort(collect(keys(d)))
-    times = [d[m]["t_solve"] for m in x]
-    converged = [maximum(get(d[m], "dft_change", [0.0])) <= 1.01 * dft_tol for m in x]
-    lines!(ax2, x, times; color = CODE_COLOR["FDTDX"], linewidth = 2, label = "FDTDX")
-    scatter!(ax2, x[converged], times[converged]; color = CODE_COLOR["FDTDX"],
-             marker = :rect, markersize = 13, label = "FDTDX")
-    any(!, converged) &&
-        scatter!(ax2, x[.!converged], times[.!converged]; color = :white, marker = :rect,
-                 strokecolor = CODE_COLOR["FDTDX"], strokewidth = 2, markersize = 13,
-                 label = "FDTDX, stopped at 100 periods")
     for ax in (ax1, ax2)
         xlims!(ax, 0, maximum(ms) + 1)
     end
-    Legend(fig[2, 1:2], ax2; orientation = :horizontal, nbanks = 2,
-           framevisible = false, merge = true)
+    Legend(fig[2, 1:2], ax2; orientation = :horizontal, framevisible = false)
     fig
 end
 
 """
-Accuracy against solve time on the diagonal supercell: largest error on the efficiencies
-(x input) and RMS error on D, against the mean of the two runs at 15 nm. One line per code
-and tolerance through the pixels of 30, 25 and 20 nm: solid with filled markers for the
-strict tolerance (10⁻⁴), dashed with open markers for the relaxed one (10⁻³); the pixels
-label the points of the strict tolerance (above for FPSS, below for FDTDX). Linear time
-axis, legend below the panels.
+Accuracy against solve time on the diagonal supercell, as a table: for each pixel and
+tolerance, the time of each code, its largest error on the efficiencies (x input) and its
+RMS error on D, against the mean of the two runs at 15 nm.
 """
-function relax_figure(points)
-    fig = Figure(size = (1200, 560))
-    tmax = maximum(q.time for q in points)
-    for (c, (key, name)) in enumerate(((:η, "largest error on the efficiencies"),
-                                       (:D, "RMS error on D")))
-        ys = [getproperty(q, key) for q in points]
-        ax = Axis(fig[1, c]; xlabel = "solve time, both inputs, GPU (s)", ylabel = name,
-                  yscale = log10, title = name)
-        for code in ("FPSS", "FDTDX"), strict in (true, false)
-            s = sort(filter(q -> q.code == code && q.strict == strict, points);
-                     by = q -> -q.pixel)
-            isempty(s) && continue
-            xs, y = [q.time for q in s], [getproperty(q, key) for q in s]
-            label = "$code, tolerance " * (strict ? "10⁻⁴" : "10⁻³")
-            lines!(ax, xs, y; color = CODE_COLOR[code], linewidth = 2,
-                   linestyle = strict ? :solid : :dash, label)
-            scatter!(ax, xs, y; color = strict ? CODE_COLOR[code] : :white,
-                     strokecolor = CODE_COLOR[code], strokewidth = 2, markersize = 13,
-                     marker = code == "FPSS" ? :circle : :rect, label)
-            strict || continue
-            above = code == "FPSS"            # FPSS labels above, FDTDX below
-            for q in s
-                text!(ax, q.time, getproperty(q, key); text = "$(q.pixel) nm",
-                      fontsize = 16, align = (:left, above ? :bottom : :top),
-                      offset = (8, above ? 6 : -6), color = CODE_COLOR[code])
+function relax_table(points)
+    @printf("%-7s %-9s | %-26s | %-26s\n", "", "", "FPSS", "FDTDX")
+    @printf("%-7s %-9s | %8s %8s %8s | %8s %8s %8s\n", "pixel", "tolerance", "time (s)",
+            "err. η", "err. D", "time (s)", "err. η", "err. D")
+    for pixel in sort(unique(q.pixel for q in points); rev = true),
+        strict in (true, false)
+        row = Dict(q.code => q for q in points if q.pixel == pixel && q.strict == strict)
+        isempty(row) && continue
+        @printf("%-7s %-9s", "$pixel nm", strict ? "10⁻⁴" : "10⁻³")
+        for code in ("FPSS", "FDTDX")
+            q = get(row, code, nothing)
+            if isnothing(q)
+                @printf(" | %8s %8s %8s", "—", "—", "—")
+            else
+                @printf(" | %8.0f %8.1e %8.1e", q.time, q.η, q.D)
             end
         end
-        xlims!(ax, 0, 1.18 * tmax)
-        ylims!(ax, minimum(ys) / 1.6, maximum(ys) * 1.8)
-        c == 1 && Legend(fig[2, 1:2], ax; orientation = :horizontal, framevisible = false,
-                         merge = true)
+        println()
     end
-    fig
 end
 
 # ---------------------------------------------------------------------------------------

@@ -8,11 +8,14 @@
 #   julia -t auto --project=examples examples/supercells/size_probe.jl fdtdx 12 13
 #   (add --store to write the results to stored/)
 #   julia -t auto --project=examples examples/supercells/size_probe.jl random
+#   julia -t auto --project=examples examples/supercells/size_probe.jl fdtdx-random --store
 #
 # The last command checks the stored random layout of notebook 05 (a run of the paper,
 # with FluxOptics) against FPSS, with the settings of the notebook (one plane every five
 # slices, 10.2 GB): products, time, zero order, efficiencies and deviation D. It writes
-# nothing to stored/ (about 11 min).
+# nothing to stored/ (about 11 min). The command fdtdx-random solves the random layout
+# with FDTDX again (about 5 min), so that its stored GPU memory is measured as in the
+# notebook (the stored run of the paper was measured on the whole device).
 #
 # Memory. The basis of 120 vectors of the notebook, one plane stored every five slices,
 # reaches the 11.7 GB of the GPU of the paper just above 10 × 10. A smaller basis would
@@ -32,9 +35,9 @@
 const MODE = isempty(ARGS) ? "estimate" : first(ARGS)
 const STORE = "--store" in ARGS
 const SIZES = [parse(Int, a) for a in ARGS[2:end] if all(isdigit, a)]
-MODE in ("estimate", "fpss", "fdtdx", "random") ||
-    error("mode: estimate, fpss, fdtdx or random")
-MODE in ("estimate", "random") || !isempty(SIZES) ||
+MODE in ("estimate", "fpss", "fdtdx", "random", "fdtdx-random") ||
+    error("mode: estimate, fpss, fdtdx, random or fdtdx-random")
+MODE in ("estimate", "random", "fdtdx-random") || !isempty(SIZES) ||
     error("give the sizes m, e.g. fpss 10 12 13")
 
 using FPSS
@@ -182,6 +185,16 @@ if MODE == "estimate"
     estimate()
 elseif MODE == "random"
     random_check()
+elseif MODE == "fdtdx-random"
+    let dft = SUPERCELLS["fdtdx"]["dft_tol"]
+        unit = read_stored(unit_fdtdx_name(30, dft))["T"]
+        d = supercell_case(fdtdx_name(:random, 10, 30, dft); compute = true,
+                           store = STORE) do
+            summarize(fdtdx_supercell(p, :random, 10), p; unit)
+        end
+        @printf("random, FDTDX: %d, %d steps, %.0f s, GPU peak %.1f GiB\n",
+                d["steps"]..., d["t_solve"], get(d, "gpu_GB", NaN))
+    end
 elseif MODE == "fpss"
     foreach(fpss, SIZES)
 else
