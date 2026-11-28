@@ -138,11 +138,11 @@ end
 
 The two input polarizations of the supercell, one after the other: the transmitted orders
 T_field, the zero order T, the total powers, the products of GMRES-DR, its convergence
-and its residual estimates at each product (history), the time of each solve (system
-built and solved, compilation excluded if done before), and the device memory in use
-after each solve (`gpu_memory`, e.g. from CUDA). `release` frees the device memory
-between the solves (e.g. CUDA.reclaim). With graph = true, the products replay a CUDA
-graph of the round trip.
+and its residual estimates at each product (history), the time of each solve (t_pol,
+system built and solved, compilation excluded if done before; t_solve their sum), and
+the device memory in use after each solve (`gpu_memory`, e.g. from CUDA). `release`
+frees the device memory between the solves (e.g. CUDA.reclaim). With graph = true, the
+products replay a CUDA graph of the round trip.
 """
 function solve_supercell(p, num, layout, m; device = identity, graph = false,
                          release = () -> nothing, gpu_memory = () -> NaN)
@@ -184,7 +184,7 @@ function solve_supercell(p, num, layout, m; device = identity, graph = false,
     all(solved) || @warn "$(count(!, solved)) of the two solves did not converge"
     (; layout, m, copy_index = layout_index(layout, m), T_field,
      T = T_field[1, 1, :, :], T_tot, R_tot, products, solved, history,
-     t_solve = sum(times), t_eps, gpu_GB = maximum(memory))
+     t_solve = sum(times), t_pol = times, t_eps, gpu_GB = maximum(memory))
 end
 
 const WARM_SUPERCELL = Ref(false)
@@ -346,7 +346,7 @@ function summarize(res, p; unit = nothing)
         merge!(d, Dict("T_fit" => fit.T, "T_prior" => T_prior,
                        "residual" => fit.residual, "cond" => fit.cond))
     end
-    for k in (:products, :history, :gpu_GB, :steps, :dft_change)
+    for k in (:products, :history, :gpu_GB, :steps, :dft_change, :t_pol)
         hasproperty(res, k) && (d[string(k)] = getproperty(res, k))
     end
     d
