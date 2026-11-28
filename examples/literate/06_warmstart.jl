@@ -37,13 +37,13 @@
 #
 # **Runs.** The unit cells are computed here on the CPU, in about a minute. With the GPU
 # (`--gpu`), the diagonal supercells are computed here too, in about twelve minutes. The
-# random supercells take about 45 minutes; they come from the runs of the paper, stored
+# random supercells take about an hour; they come from the runs of the paper, stored
 # in `warmstart/stored/`, and are computed again with COMPUTE_STORED = true. The results
 # computed here are kept in `data/`, from which a later run reads them.
 
 const DEVICE = Symbol(get(ENV, "FPSS_DEVICE", "cpu"))   # :gpu: FPSS_DEVICE=gpu, see make_notebooks.jl
 const LIVE = DEVICE === :gpu       # the diagonal supercells, computed here
-const COMPUTE_STORED = false       # true: also the random supercells (45 min, GPU)
+const COMPUTE_STORED = false       # true: also the random supercells (1 h, GPU)
 
 using FPSS
 using CairoMakie
@@ -97,8 +97,8 @@ gain_figure(results)
 # value of that decade is the cost of a decade in a cold solve, which is that of its slow
 # modes: about ten products for the unit cell, about a hundred for the diagonal
 # supercell, and about four hundred for the random one. On the random supercell, the
-# warm start divides the products by 8.6 at 0.05°, by 4 at 0.2° and still by 1.8 at 2°;
-# on the unit cell, by 2 at most. The warm start thus pays most where it is most needed,
+# warm start divides the products by 14 at 0.02°, by 8.6 at 0.05°, by 4 at 0.2° and
+# still by 1.8 at 2°; on the unit cell, by 2 at most. The warm start thus pays most where it is most needed,
 # on the long solves of large and disordered structures, and in the small steps that end
 # an optimization.
 
@@ -117,9 +117,9 @@ t_cold = step_mean(results[:random][first(δs["random"])]["cold_time"])
         t_fdtdx)
 random_time_figure(results[:random], t_cold, t_fdtdx)
 
-# From the solution of the previous problem, FPSS solves the random supercell in 30 s for
-# steps of 0.05° and in 64 s for steps of 0.2°, against about 108 s for FDTDX: 3.6 and
-# 1.7 times faster. Only for steps of 2° does FDTDX remain faster. The time of FDTDX is
+# From the solution of the previous problem, FPSS solves the random supercell in 18 s for
+# steps of 0.02°, 30 s for 0.05° and 64 s for 0.2°, against about 108 s for FDTDX: 6,
+# 3.6 and 1.7 times faster. Only for steps of 2° does FDTDX remain faster. The time of FDTDX is
 # here that of a run from zero; how much a time-domain solver gains by starting from the
 # previous fields is not measured in this notebook, but it must still wait for the decay
 # of the transient that the change of the structure starts.
