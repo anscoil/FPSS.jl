@@ -332,12 +332,12 @@ end
 # 180°/m from one copy to the next. Random layouts, drawn uniformly from the same ten
 # angles at every size, isolate the size. Both kinds are solved by both codes for m = 2,
 # 5, 10, 12 and 13, with three random draws at 2 and 5, where a few pillars are not
-# representative (the figure shows their mean and their range), and one beyond; the
-# random 10 × 10 supercell is that of the previous sections. Beyond 10 × 10, the basis
-# of 120 vectors no longer fits on a GPU of 12 GB with one plane stored every five
-# slices, and FPSS stores here one plane every ten slices for all the sizes, as in the
-# table of costs. The small diagonal supercells are computed here, the other runs are
-# stored (examples/supercells/size_probe.jl).
+# representative (side by side in the figure, the line going through their mean), and
+# one beyond; the random 10 × 10 supercell is that of the previous sections. Beyond
+# 10 × 10, the basis of 120 vectors no longer fits on a GPU of 12 GB with one plane
+# stored every five slices, and FPSS stores here one plane every ten slices for all the
+# sizes, as in the table of costs. The small diagonal supercells are computed here, the
+# other runs are stored (examples/supercells/size_probe.jl).
 
 sizes = Dict(("FPSS", :diagonal) => Dict{Int, Any}(),
              ("FDTDX", :diagonal) => Dict{Int, Any}(10 => [diagonal["FDTDX"]]),
