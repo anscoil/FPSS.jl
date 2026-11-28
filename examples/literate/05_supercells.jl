@@ -242,11 +242,21 @@ end
 # measured with nvidia-smi for FDTDX; for FPSS, the memory in use after the solve, which
 # includes the pool of CUDA.jl, gives the same value.
 
-step10 = read_stored(fpss_name(:diagonal, 10, 30, IM0, num.rtol) * "_step10")
+num10 = merge(num, (; step = 10))       # one plane stored every ten slices
+step10 = Dict(:diagonal => read_stored(fpss_name(:diagonal, 10, 30, IM0, num.rtol) *
+                                       "_step10"),
+              :random => supercell_case(fpss_name(:random, 10, 30, IM0, num.rtol) *
+                                        "_step10"; live = LIVE) do
+                  res = solve_supercell(p, num10, :random, 10; device, graph = true,
+                                        release, gpu_memory)
+                  summarize(res, p)
+              end)
 cost_table(["diagonal, FPSS" => diagonal["FPSS"],
-            "diagonal, FPSS, step 10" => step10,
+            "diagonal, FPSS, step 10" => step10[:diagonal],
             "diagonal, FDTDX" => diagonal["FDTDX"],
-            "random, FPSS" => random["FPSS"], "random, FDTDX" => random["FDTDX"]])
+            "random, FPSS" => random["FPSS"],
+            "random, FPSS, step 10" => step10[:random],
+            "random, FDTDX" => random["FDTDX"]])
 
 # On the diagonal layout, the two codes take about the same time. The memory of FPSS is
 # set by the Krylov basis rather than by the field: the unknown holds 17 million complex
@@ -325,7 +335,6 @@ end
 # 5 × 5 copies are computed here, the larger ones are stored
 # (examples/supercells/size_probe.jl).
 
-num10 = merge(num, (; step = 10))
 sizes = Dict("FPSS" => Dict{Int, Any}(), "FDTDX" => Dict{Int, Any}(10 => diagonal["FDTDX"]))
 for m in (2, 5)
     sizes["FPSS"][m] = supercell_case(fpss_name(:diagonal, m, 30, IM0, num.rtol) *
@@ -420,7 +429,10 @@ relax_table(points)
 # between two solutions: relaxing it to 10⁻³ saves 35 to 50 % of the time, but raises
 # the error on D by a factor of up to 1.6 with FPSS and up to 2.4 with FDTDX. A relaxed
 # tolerance thus suffices when only the far field matters, whereas the deviation from the
-# locally periodic approximation needs the strict one.
+# locally periodic approximation needs the strict one. Differences of a few 10⁻³ between
+# the rows are within the uncertainty of the reference, the agreement of the two codes at
+# 15 nm; they explain the irregularities of the table, such as the errors of FDTDX on the
+# efficiencies, smaller with the relaxed tolerance than with the strict one.
 
 # ## Summary
 #
