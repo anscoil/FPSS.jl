@@ -1,5 +1,8 @@
-# Figures and tables of notebook 06 (warm start). Needs warmstart.jl and the plotting
-# helpers of common.jl (COLORS, CODE_COLOR).
+# Figures and tables of notebook 06 (warm start). Needs warmstart.jl and common.jl
+# (PALETTE) included before.
+
+const COLORS = PALETTE
+const CODE_COLOR = Dict("FPSS" => COLORS[1], "FDTDX" => COLORS[2])
 
 const CASE_LABEL = Dict(:unit => "unit cell", :diagonal => "diagonal 5 × 5",
                         :random => "random 10 × 10")
