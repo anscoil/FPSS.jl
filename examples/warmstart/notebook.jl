@@ -16,7 +16,7 @@ function gain_figure(results)
               xlabel = "δ, standard deviation of the turn of each pillar (degrees)",
               ylabel = "products, cold / warm", title = "gain of the warm start",
               xticks = (δs, [@sprintf("%g", δ) for δ in δs]),
-              yticks = ([1, 2, 5, 10], ["1", "2", "5", "10"]))
+              yticks = ([1, 2, 5, 10, 20], ["1", "2", "5", "10", "20"]))
     for (k, case) in enumerate((:unit, :diagonal, :random))
         r = results[case]
         x = sort(collect(keys(r)))
@@ -26,7 +26,7 @@ function gain_figure(results)
                       label = CASE_LABEL[case])
     end
     hlines!(ax, [1.0]; color = :gray, linestyle = :dash)
-    ylims!(ax, 0.9, 12)
+    ylims!(ax, 0.9, 20)
     axislegend(ax; position = :rt)
     fig
 end

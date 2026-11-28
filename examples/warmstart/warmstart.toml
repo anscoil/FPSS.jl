@@ -10,4 +10,4 @@ steps = 5
 [deltas]
 unit = [0.02, 0.05, 0.2, 2.0]         # one pillar at θ = 0 (CPU)
 diagonal = [0.02, 0.05, 0.2, 2.0]     # diagonal 5 × 5 supercell (GPU)
-random = [0.05, 0.2, 2.0]             # random 10 × 10 supercell of notebook 05 (GPU)
+random = [0.02, 0.05, 0.2, 2.0]       # random 10 × 10 supercell of notebook 05 (GPU)
