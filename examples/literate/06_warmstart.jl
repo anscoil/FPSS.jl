@@ -36,8 +36,8 @@
 # **Runs.** The unit cells are computed here on the CPU, in about a minute. With the GPU
 # (`--gpu`), the diagonal supercells are computed here too, in about twelve minutes. The
 # random supercells take about 45 minutes; they come from the runs of the paper, stored
-# in `warmstart/stored/`, and are computed again with COMPUTE_STORED = true. Results are
-# kept in `data/`.
+# in `warmstart/stored/`, and are computed again with COMPUTE_STORED = true. The results
+# computed here are kept in `data/`, from which a later run reads them.
 
 const DEVICE = Symbol(get(ENV, "FPSS_DEVICE", "cpu"))   # :gpu: FPSS_DEVICE=gpu, see make_notebooks.jl
 const LIVE = DEVICE === :gpu       # the diagonal supercells, computed here
@@ -78,7 +78,7 @@ for δ in δs["diagonal"]                                 # GPU
 end
 for δ in δs["random"]                                   # stored, or GPU
     results[:random][δ] = warm_result(:random, δ; compute = COMPUTE_STORED && LIVE,
-                                      device, graph = LIVE, release)
+                                      store = true, device, graph = LIVE, release)
 end
 warm_table(results)
 

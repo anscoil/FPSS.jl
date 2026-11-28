@@ -141,13 +141,15 @@ function write_warm(name, d)
 end
 
 """
-    warm_result(case, δ; compute, live, device, graph, release)
+    warm_result(case, δ; compute, store, live, device, graph, release)
 
-The result of a case: computed (kept in data/ by `cached`, and written to stored/) with
-`compute`, or when it is not stored and `live`; otherwise the stored result.
+The result of a case: computed with `compute` (kept in data/ by `cached`, so that a later
+run reads it from there), or when it is not stored and `live`; otherwise the stored
+result. A computed result is written to stored/ with `store`, or when it was not stored.
 """
-function warm_result(case::Symbol, δ; compute::Bool = false, live::Bool = false,
-                     device = identity, graph = false, release = () -> nothing)
+function warm_result(case::Symbol, δ; compute::Bool = false, store::Bool = false,
+                     live::Bool = false, device = identity, graph = false,
+                     release = () -> nothing)
     name = warm_name(case, δ)
     stored = isfile(joinpath(WARM_STORED, name * ".json"))
     compute || (live && !stored) || return read_warm(name)
@@ -159,7 +161,7 @@ function warm_result(case::Symbol, δ; compute::Bool = false, live::Bool = false
               Dict{String, Any}("case" => string(case), "m" => c.m, "delta_deg" => δ,
                                 "step" => c.num.step))
     end
-    write_warm(name, d)
+    (store || !stored) && write_warm(name, d)
     d
 end
 
