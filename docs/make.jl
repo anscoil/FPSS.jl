@@ -79,8 +79,9 @@ function notebook_page(path)
                 "examples/notebooks/$name.ipynb), from its source ",
                 "[`examples/literate/$name.jl`]($REPO/blob/main/examples/literate/$name.jl).*")
     end
-    title = strip(lstrip(first(filter(l -> startswith(l, "# "),
-                                      split(text(nb["cells"][1]["source"]), "\n"))), '#'))
+    title = String(strip(lstrip(first(filter(l -> startswith(l, "# "),
+                                             split(text(nb["cells"][1]["source"]), "\n"))),
+                                '#')))
     title => "tutorials/$name.md"
 end
 
