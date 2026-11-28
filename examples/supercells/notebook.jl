@@ -212,8 +212,8 @@ function size_figure(series)
                 color = diagonal ? CODE_COLOR[code] : :white,
                 strokecolor = CODE_COLOR[code], strokewidth = 2)
         label = "$code, $(diagonal ? "diagonal" : "random") layout"
-        quantities = [(ax2, r -> r["t_solve"])]
-        code == "FPSS" && pushfirst!(quantities, (ax1, r -> sum(r["products"]) / 2))
+        time = (ax2, r -> r["t_solve"])
+        quantities = code == "FPSS" ? ((ax1, r -> sum(r["products"]) / 2), time) : (time,)
         for (ax, f) in quantities
             draws = [f.(d[m]) for m in x]
             y = [sum(v) / length(v) for v in draws]
