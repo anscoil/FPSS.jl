@@ -242,16 +242,23 @@ end
 # measured with nvidia-smi for FDTDX; for FPSS, the memory in use after the solve, which
 # includes the pool of CUDA.jl, gives the same value.
 
-cost_table(["diagonal, FPSS" => diagonal["FPSS"], "diagonal, FDTDX" => diagonal["FDTDX"],
+step10 = read_stored(fpss_name(:diagonal, 10, 30, IM0, num.rtol) * "_step10")
+cost_table(["diagonal, FPSS" => diagonal["FPSS"],
+            "diagonal, FPSS, step 10" => step10,
+            "diagonal, FDTDX" => diagonal["FDTDX"],
             "random, FPSS" => random["FPSS"], "random, FDTDX" => random["FDTDX"]])
 
 # On the diagonal layout, the two codes take about the same time. The memory of FPSS is
 # set by the Krylov basis rather than by the field: the unknown holds 17 million complex
-# numbers, 68 MB in half precision, and the 120 vectors of the basis take 8 of the 10 GB,
-# twice the memory of FDTDX. With a basis of 40 vectors, FPSS needs the memory of FDTDX
-# for a third more time. On the random layout, GMRES-DR needs more than twice as many
-# products, whereas FDTDX, whose cost per time step does not depend on the layout,
-# even stops earlier; it is then nearly three times faster.
+# numbers, 68 MB per vector in half precision, and the 120 vectors of the basis take 8 of
+# the 10 GB, nearly three times the memory of FDTDX. Storing one plane every ten slices
+# instead of five (step 10, stored run) halves each vector, and the memory falls to
+# 5.8 GB. The products do not change, the time even decreases slightly, and the
+# efficiencies change by at most 5×10⁻³, a third of the difference between the codes:
+# this is what makes room for the larger supercells of the size study below. On the random
+# layout, GMRES-DR needs more than twice as many products, whereas FDTDX, whose cost per
+# time step does not depend on the layout, even stops earlier; it is then nearly three
+# times faster.
 
 # ## The gauge
 #
@@ -314,10 +321,9 @@ end
 # with the angle sets k·180°/m, are solved by both codes for m = 2, 5, 10, 12 and 13.
 # Beyond 10 × 10, the basis of 120 vectors no longer fits on a GPU of 12 GB with one
 # plane stored every five slices, and FPSS stores here one plane every ten slices for
-# all the sizes. This halves each vector of the basis without changing the products (612
-# and 589 at 10 × 10, against 615 and 599), and it changes the efficiencies by at most
-# 5×10⁻³, a third of the difference between the codes. The supercells of 2 × 2 and 5 × 5
-# copies are computed here, the larger ones are stored (examples/supercells/size_probe.jl).
+# all the sizes, as in the second row of the table of costs. The supercells of 2 × 2 and
+# 5 × 5 copies are computed here, the larger ones are stored
+# (examples/supercells/size_probe.jl).
 
 num10 = merge(num, (; step = 10))
 sizes = Dict("FPSS" => Dict{Int, Any}(), "FDTDX" => Dict{Int, Any}(10 => diagonal["FDTDX"]))

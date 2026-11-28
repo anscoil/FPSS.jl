@@ -268,7 +268,7 @@ the peak of FDTDX from nvidia-smi, the memory in use after the solve for FPSS (p
 CUDA.jl included, equal to the peak from nvidia-smi in the runs of the paper).
 """
 function cost_table(rows)
-    @printf("%-20s %9s %22s %9s %14s\n", "", "time (s)", "iterations", "|R+T-1|",
+    @printf("%-28s %9s %22s %9s %14s\n", "", "time (s)", "iterations", "|R+T-1|",
             "GPU peak (GB)")
     for (label, d) in rows
         iterations = haskey(d, "products") ?
@@ -276,7 +276,7 @@ function cost_table(rows)
                      haskey(d, "steps") ? @sprintf("%d, %d steps", d["steps"]...) : "—"
         memory = get(d, "gpu_GB", get(d, "gpu_peak_GB", NaN))
         gpu = memory isa Real && isfinite(memory) ? @sprintf("%.1f", memory) : "—"
-        @printf("%-20s %9.0f %22s %9.1e %14s\n", label, d["t_solve"], iterations,
+        @printf("%-28s %9.0f %22s %9.1e %14s\n", label, d["t_solve"], iterations,
                 d["energy"], gpu)
     end
 end

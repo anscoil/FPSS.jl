@@ -153,6 +153,15 @@ function solve_supercell(p, num, layout, m; device = identity, graph = false,
     T_tot, R_tot, times, memory = zeros(2), zeros(2), zeros(2), zeros(2)
     products, solved = zeros(Int, 2), falses(2)
     history = [Float64[], Float64[]]
+    # Untimed: two products on this grid, so that what its first solve sets up once (FFT
+    # plans, kernels, CUDA graph) is not counted in the time; up to 50 s in a long session
+    let system = supercell_system(p, num, m, eps, :x; device)
+        solver = GmresDRSolver(system; memory = num.memory, deflation = num.deflation,
+                               storage = num.storage)
+        Base.CoreLogging.with_logger(Base.CoreLogging.NullLogger()) do
+            propagate(system, solver; itmax = 2, rtol = num.T(num.rtol), graph)
+        end
+    end
     for (j, pol) in enumerate((:x, :y))
         GC.gc(true)
         release()
