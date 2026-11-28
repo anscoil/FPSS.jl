@@ -1,33 +1,33 @@
-# The diagonal supercell of 15 × 15 copies (size study of notebook 05), outside the
-# notebook: an estimate of the memory first, then the solve, kept in data/ and, with
+# Diagonal supercells beyond 10 × 10 (size study of notebook 05), outside the notebook,
+# to locate the crossing of the times of FPSS and FDTDX with the same solver for every
+# size: an estimate of the memory first, then the solves, kept in data/ and, with
 # --store, written to supercells/stored/ for the notebook. GPU only.
 #
-#   julia -t auto --project=examples examples/supercells/size_m15.jl estimate
-#   julia -t auto --project=examples examples/supercells/size_m15.jl fpss [--store]
-#   julia -t auto --project=examples examples/supercells/size_m15.jl fpss-series [--store]
-#   julia -t auto --project=examples examples/supercells/size_m15.jl fdtdx [--store]
+#   julia -t auto --project=examples examples/supercells/size_probe.jl estimate
+#   julia -t auto --project=examples examples/supercells/size_probe.jl fpss 10 12 13
+#   julia -t auto --project=examples examples/supercells/size_probe.jl fdtdx 12 13
+#   (add --store to write the results to stored/)
 #
-# Memory. The 120-vector basis of the notebook does not fit at 15 × 15: the unknown grows
-# with the area, to 38 million complex numbers (153 MB per vector in half precision), and
-# the basis alone would take 18 GB. FPSS therefore runs with GMRES-DR(60, 40) and one
-# plane stored every ten slices instead of five, which halves each vector; the estimate,
-# from the runs of the paper at 10 × 10, is 9.0 GB on the GPU and about 7 GB on the host
-# (the permittivity of the 456 slices is painted there). The script stops before the solve
-# if the free memory is short. A smaller basis needs more products: at 10 × 10, 60 vectors
-# take about 30 % more than 120. To compare like with like, `fpss-series` solves the
-# 2 × 2, 5 × 5 and 10 × 10 supercells with the same settings (about 10 min).
+# Memory. The basis of 120 vectors of the notebook, one plane stored every five slices,
+# reaches the 11.7 GB of the GPU of the paper just above 10 × 10. A smaller basis would
+# need more products and bias the comparison; the storage step does not change the
+# products (612 and 589 at step 10 against 615 and 599 at step 5, at 10 × 10 in the runs
+# of the paper), only the interpolation between the stored planes. FPSS therefore keeps
+# GMRES-DR(120, 80) and stores one plane every ten slices, which halves each vector:
+# 8.5 GB at 12 × 12 and 9.9 GB at 13 × 13. The 10 × 10 run at step 10 calibrates the time
+# against the notebook (294 s against 270 s in the paper). FDTDX needs 7.9 GB at 12 × 12
+# and 9.3 GB at 13 × 13, and does not fit at 15 × 15 (12.4 GB). Each solve stops before
+# it starts if the estimate exceeds 92 % of the free memory (FPSS), or fails without
+# stopping the next ones (FDTDX). Run FDTDX in a separate command, after FPSS.
 #
-# FDTDX needed 5.5 GB at 10 × 10, hence about 12.4 GB at 15 × 15, more than the 11.7 GB of
-# the GPU of the paper: the run is attempted, and its failure for lack of memory is
-# reported without stopping anything else. Run FDTDX after FPSS, in a separate command.
-#
-# Times on the GPU of the paper (RTX 4070), extrapolated: FPSS about 25 min, FDTDX about
-# 12 min if it fits.
+# Times on the GPU of the paper, extrapolated: FPSS 5, 9 and 12 min at 10, 12 and 13;
+# FDTDX 7 and 9 min at 12 and 13.
 
 const MODE = isempty(ARGS) ? "estimate" : first(ARGS)
 const STORE = "--store" in ARGS
-MODE in ("estimate", "fpss", "fpss-series", "fdtdx") ||
-    error("mode: estimate, fpss, fpss-series or fdtdx")
+const SIZES = [parse(Int, a) for a in ARGS[2:end] if all(isdigit, a)]
+MODE in ("estimate", "fpss", "fdtdx") || error("mode: estimate, fpss or fdtdx")
+MODE == "estimate" || !isempty(SIZES) || error("give the sizes m, e.g. fpss 10 12 13")
 
 using FPSS
 using CUDA
@@ -42,9 +42,8 @@ include(joinpath(EX, "supercells", "notebook.jl"))
 FFTW.set_num_threads(1)
 BLAS.set_num_threads(1)
 
-const M = 15
-const SETTINGS = (; memory = 60, deflation = 40, step = 10)
-const TAG = "_gmresdr$(SETTINGS.memory)_step$(SETTINGS.step)"
+const SETTINGS = (; memory = 120, deflation = 80, step = 10)
+const TAG = "_step$(SETTINGS.step)"
 
 """
 GPU memory of FPSS (GiB) for an m × m diagonal supercell at 30 pixels per cell and 456
@@ -85,7 +84,7 @@ num = merge(supercell_numerics(; memory = SETTINGS.memory,
 function estimate()
     @printf("GPU: %s, %.1f GiB free; host: %.1f GiB free\n", CUDA.name(CUDA.device()),
             free_gpu_GiB(), free_host_GiB())
-    for m in (10, M)
+    for m in (10, 12, 13, 14, 15)
         @printf("%2d × %-2d FPSS, 120 vectors, step 5: %5.1f GiB\n", m, m,
                 fpss_gpu_GiB(m; step = 5, memory = 120))
         @printf("        FPSS, %d vectors, step %d: %5.1f GiB (host %.1f GiB)\n",
@@ -102,7 +101,7 @@ function check_memory(m)
             free_gpu_GiB())
     @printf("%.1f GiB on the host (%.1f free)\n", host, free_host_GiB())
     gpu < 0.92 * free_gpu_GiB() ||
-        error("not enough GPU memory: close what uses the GPU, or lower SETTINGS.memory")
+        error("not enough GPU memory for $m × $m: close what uses the GPU")
     host < 0.92 * free_host_GiB() || error("not enough host memory")
 end
 
@@ -129,6 +128,7 @@ function fdtdx(m)
     # No CUDA call here: a CUDA context in this process would take GPU memory from FDTDX
     @printf("FDTDX %d × %d: estimated %.1f GiB (11.7 GiB on the GPU of the paper)\n", m,
             m, fdtdx_gpu_GiB(m))
+    flush(stdout)
     name = fdtdx_name(:diagonal, m, 30, SUPERCELLS["fdtdx"]["dft_tol"])
     d = try
         supercell_case(name; compute = true, store = STORE) do
@@ -147,9 +147,7 @@ end
 if MODE == "estimate"
     estimate()
 elseif MODE == "fpss"
-    fpss(M)
-elseif MODE == "fpss-series"
-    foreach(fpss, (2, 5, 10))
+    foreach(fpss, SIZES)
 else
-    fdtdx(M)
+    foreach(fdtdx, SIZES)
 end
