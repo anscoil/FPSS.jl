@@ -8,20 +8,20 @@ const CASE_LABEL = Dict(:unit => "unit cell", :diagonal => "diagonal 5 × 5",
                         :random => "random 10 × 10")
 
 """Ratio of the mean cold to the mean warm products over the steps of each sequence,
-against the step, for each case (`results`: case => δ => result)."""
+against the step, for each case (`results`: case => σ => result)."""
 function gain_figure(results)
-    δs = sort(unique(δ for r in values(results) for δ in keys(r)))
+    σs = sort(unique(σ for r in values(results) for σ in keys(r)))
     fig = Figure(size = (800, 520))
     ax = Axis(fig[1, 1]; xscale = log10, yscale = log10,
-              xlabel = "δ, standard deviation of the turn of each pillar (degrees)",
+              xlabel = "σ, standard deviation of the turn of each pillar (degrees)",
               ylabel = "products, cold / warm", title = "gain of the warm start",
-              xticks = (δs, [@sprintf("%g", δ) for δ in δs]),
+              xticks = (σs, [@sprintf("%g", σ) for σ in σs]),
               yticks = ([1, 2, 5, 10, 20], ["1", "2", "5", "10", "20"]))
     for (k, case) in enumerate((:unit, :diagonal, :random))
         r = results[case]
         x = sort(collect(keys(r)))
-        y = [step_mean(r[δ]["cold_products"]) / step_mean(r[δ]["warm_products"])
-             for δ in x]
+        y = [step_mean(r[σ]["cold_products"]) / step_mean(r[σ]["warm_products"])
+             for σ in x]
         scatterlines!(ax, x, y; color = COLORS[k], markersize = 12, linewidth = 2,
                       label = CASE_LABEL[case])
     end
@@ -37,11 +37,11 @@ function random_time_figure(r, t_fpss_cold, t_fdtdx)
     x = sort(collect(keys(r)))
     fig = Figure(size = (800, 520))
     ax = Axis(fig[1, 1]; xscale = log10,
-              xlabel = "δ, standard deviation of the turn of each pillar (degrees)",
+              xlabel = "σ, standard deviation of the turn of each pillar (degrees)",
               ylabel = "time of a solve, one input polarization (s)",
               title = "random 10 × 10 supercell, GPU",
-              xticks = (x, [@sprintf("%g", δ) for δ in x]))
-    scatterlines!(ax, x, [step_mean(r[δ]["warm_time"]) for δ in x];
+              xticks = (x, [@sprintf("%g", σ) for σ in x]))
+    scatterlines!(ax, x, [step_mean(r[σ]["warm_time"]) for σ in x];
                   color = CODE_COLOR["FPSS"], markersize = 12, linewidth = 2,
                   label = "FPSS, from the previous solution")
     hlines!(ax, [t_fpss_cold]; color = CODE_COLOR["FPSS"], linestyle = :dash,
@@ -62,11 +62,11 @@ function warm_table(results)
             "gain", "time, warm", "max |ΔT|")
     @printf("%-16s %7s %12s %12s %7s %14s %10s\n", "", "(deg)", "from zero",
             "warm", "", "(s)", "")
-    for case in (:unit, :diagonal, :random), δ in sort(collect(keys(results[case])))
-        r = results[case][δ]
+    for case in (:unit, :diagonal, :random), σ in sort(collect(keys(results[case])))
+        r = results[case][σ]
         cold, warm = step_mean(r["cold_products"]), step_mean(r["warm_products"])
         dT = filter(isfinite, r["dT"][2:end])
-        @printf("%-16s %7g %12.0f %12.0f %7.1f %14.1f %10.0e\n", CASE_LABEL[case], δ,
+        @printf("%-16s %7g %12.0f %12.0f %7.1f %14.1f %10.0e\n", CASE_LABEL[case], σ,
                 cold, warm, cold / warm, step_mean(r["warm_time"]),
                 isempty(dT) ? NaN : maximum(dT))
     end

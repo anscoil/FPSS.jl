@@ -12,8 +12,8 @@
 #
 # **Sequences of problems.** Each sequence starts from a layout and holds five more
 # problems; from one problem to the next, every pillar turns by its own random angle,
-# drawn from a normal law of zero mean and standard deviation δ, as in the steps of an
-# optimization. The steps δ range from 0.02°, the end of a gradient descent, to 2°.
+# drawn from a normal law of zero mean and standard deviation σ, as in the steps of an
+# optimization. The steps σ range from 0.02°, the end of a gradient descent, to 2°.
 # Three layouts are used: a unit cell of one pillar at θ = 0, the diagonal supercell of
 # 5 × 5 pillars of notebook 05, and its random supercell of 10 × 10 pillars.
 #
@@ -68,18 +68,18 @@ println("FPSS on the ", LIVE ? "GPU" : "CPU (stored supercells)", ", ",
 
 # ## The runs
 
-δs = WARMSTART["deltas"]
+σs = WARMSTART["deltas"]
 results = Dict{Symbol, Dict{Float64, Any}}(case => Dict() for case in
                                            (:unit, :diagonal, :random))
-for δ in δs["unit"]                                     # CPU
-    results[:unit][δ] = warm_result(:unit, δ; compute = true)
+for σ in σs["unit"]                                     # CPU
+    results[:unit][σ] = warm_result(:unit, σ; compute = true)
 end
-for δ in δs["diagonal"]                                 # GPU
-    results[:diagonal][δ] = warm_result(:diagonal, δ; compute = LIVE, device,
+for σ in σs["diagonal"]                                 # GPU
+    results[:diagonal][σ] = warm_result(:diagonal, σ; compute = LIVE, device,
                                         graph = LIVE, release)
 end
-for δ in δs["random"]                                   # stored, or GPU
-    results[:random][δ] = warm_result(:random, δ; compute = COMPUTE_STORED && LIVE,
+for σ in σs["random"]                                   # stored, or GPU
+    results[:random][σ] = warm_result(:random, σ; compute = COMPUTE_STORED && LIVE,
                                       store = true, device, graph = LIVE, release)
 end
 warm_table(results)
@@ -108,7 +108,7 @@ gain_figure(results)
 
 fdtdx_random = read_stored(fdtdx_name(:random, 10, 30, SUPERCELLS["fdtdx"]["dft_tol"]))
 t_fdtdx = fdtdx_random["t_solve"] * fdtdx_random["steps"][1] / sum(fdtdx_random["steps"])
-t_cold = step_mean(results[:random][first(δs["random"])]["cold_time"])
+t_cold = step_mean(results[:random][first(σs["random"])]["cold_time"])
 @printf("time of a solve, input along x: FPSS from zero %.0f s, FDTDX %.0f s\n", t_cold,
         t_fdtdx)
 random_time_figure(results[:random], t_cold, t_fdtdx)

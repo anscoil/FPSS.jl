@@ -103,10 +103,10 @@ end
 # Cases and stored results
 # ---------------------------------------------------------------------------------------
 
-fmt_delta(δ) = replace(string(Float64(δ)), "." => "p")
+fmt_delta(σ) = replace(string(Float64(σ)), "." => "p")
 
 """Name of a case: unit, diagonal (5 × 5) or random (10 × 10), and its step."""
-warm_name(case, δ) = "warm_$(case)_d$(fmt_delta(δ))"
+warm_name(case, σ) = "warm_$(case)_d$(fmt_delta(σ))"
 
 """The copies, base layout and numerics of a case (num: supercell_numerics(), with one
 plane stored every ten slices for the random 10 × 10 supercell)."""
@@ -141,24 +141,24 @@ function write_warm(name, d)
 end
 
 """
-    warm_result(case, δ; compute, store, live, device, graph, release)
+    warm_result(case, σ; compute, store, live, device, graph, release)
 
 The result of a case: computed with `compute` (kept in data/ by `cached`, so that a later
 run reads it from there), or when it is not stored and `live`; otherwise the stored
 result. A computed result is written to stored/ with `store`, or when it was not stored.
 """
-function warm_result(case::Symbol, δ; compute::Bool = false, store::Bool = false,
+function warm_result(case::Symbol, σ; compute::Bool = false, store::Bool = false,
                      live::Bool = false, device = identity, graph = false,
                      release = () -> nothing)
-    name = warm_name(case, δ)
+    name = warm_name(case, σ)
     stored = isfile(joinpath(WARM_STORED, name * ".json"))
     compute || (live && !stored) || return read_warm(name)
     c = warm_case(case)
     d = cached(name, (name, c.num, WARMSTART["seed"], WARMSTART["steps"])) do
-        seq = perturbed_sequence(c.base, δ)
+        seq = perturbed_sequence(c.base, σ)
         merge(warm_sequence(p_of_case(), c.num, c.m, seq; device, graph, release,
                             c.cold_ends),
-              Dict{String, Any}("case" => string(case), "m" => c.m, "delta_deg" => δ,
+              Dict{String, Any}("case" => string(case), "m" => c.m, "delta_deg" => σ,
                                 "step" => c.num.step))
     end
     (store || !stored) && write_warm(name, d)
