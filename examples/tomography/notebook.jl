@@ -303,6 +303,22 @@ function polarization_table(c; models = c.models)
 end
 
 """
+Errors of the converged vectorial solution (vFPSS-S) against the lateral pixel, for the
+computed cases among `ids`, in this order.
+"""
+function pixel_table(ids)
+    lines = ["| case | pixel (nm) | error on T | error on R |", "| --- | --- | --- | --- |"]
+    for id in filter(in(keys(COMPUTED)), ids)
+        c = COMPUTED[id]
+        m = :SN in c.models ? :SN : :S
+        e = case_errors(c)[m]
+        pixel = round(Int, 1000 * c.W / c.N)
+        push!(lines, "| $(c.ph.description) | $pixel | $(percent(e.T)) | $(percent(e.R)) |")
+    end
+    Markdown.parse(join(lines, "\n"))
+end
+
+"""
 Errors of every computed case of `order`: T relative to the scattered field, R relative
 to itself ("none": the model has no reflected field); `columns`: the models, :SN standing
 for the converged vFPSS-S (Neumann or Krylov) and :sSN for sFPSS-S.

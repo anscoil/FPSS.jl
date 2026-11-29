@@ -6,6 +6,7 @@ IJulia = "7073ff75-c697-5162-941a-fcdaad2a7d2a"
 JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
 Literate = "98b081ad-f1c9-55d3-8b20-4c87d4299306"
 NPZ = "15e1cf62-19b3-5cfa-8e77-841668bca605"
+CUDA = "052768ef-5323-5732-b1bb-66c8b64840ba"
 
 [sources]
 FPSS = {path = ".."}

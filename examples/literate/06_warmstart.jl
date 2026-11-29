@@ -28,12 +28,12 @@
 # table give means over the five steps of each sequence; the first problem, the same for
 # both solves, is left out.
 #
-# **Settings.** Those of notebook 05: 20 nm pixels, 456 slices, reference index
-# 1.4 + 0.1i, GMRES-DR with a basis of 120 vectors stored in half precision, single
-# precision. The random 10 × 10 supercell stores one plane every ten slices, so that it
-# fits on a GPU of 12 GB, and its cold solves, 4.5 minutes each, are made for the first
-# and the last problem only: for the other four, a single product gives the norm of the
-# right-hand side, which sets the target of the warm solve.
+# **Settings.** Those of notebook 05: 20 nm pixels, 456 slices, reference index 1.4 + 0.1i,
+# GMRES-DR with a basis of 120 vectors stored in half precision, single precision. The
+# random 10 × 10 supercell stores one plane every ten slices, so that it fits on a GPU of 12
+# GB, and its cold solves, several minutes each, are made for the first and the last problem
+# only: for the other four, a single product gives the norm of the right-hand side, which
+# sets the target of the warm solve.
 #
 # **Runs.** The unit cells are computed here on the CPU, in about a minute. With the GPU
 # (`--gpu`), the diagonal supercells are computed here too, in about twelve minutes. The
@@ -85,7 +85,7 @@ end
 warm_table(results)
 
 # On every layout and at every step, the warm solves reach the solution of the cold ones:
-# their zero orders differ by less than 10⁻⁴, the accuracy set by the tolerance. They
+# their zero orders differ by less than the accuracy set by the tolerance. They
 # need fewer products, from a modest saving on the unit cell to a large one on the random
 # supercell, where the products from a zero state are the most numerous.
 
@@ -95,20 +95,16 @@ gain_figure(results)
 # solution of the previous problem leaves, in the new one, a residual proportional to the
 # step, so that each decade less of step spares the solver one decade of residual. The
 # value of that decade is the cost of a decade in a cold solve, which is that of its slow
-# modes: about ten products for the unit cell, about a hundred for the diagonal
-# supercell, and about four hundred for the random one. On the random supercell, the
-# warm start divides the products by 14 at 0.02°, by 8.6 at 0.05°, by 4 at 0.2° and
-# still by 1.8 at 2°; on the unit cell, by 2 at most. The warm start thus pays most where it is most needed,
-# on the long solves of large and disordered structures, and in the small steps that end
-# an optimization.
+# modes, and it grows from the unit cell to the diagonal supercell and to the random one.
+# The warm start thus pays most where it is most needed, on the long solves of large and
+# disordered structures, and in the small steps that end an optimization.
 
 # ## The random supercell against FDTDX
 #
-# In notebook 05, FDTDX solved the random 10 × 10 supercell nearly three times faster
-# than FPSS from a zero state. Within a sequence of nearby problems, the comparison
-# changes. All the times below are those of one input polarization, along x; that of
-# FDTDX is its run of notebook 05 for this input, 4736 of its 10425 time steps for both
-# polarizations.
+# In notebook 05, FDTDX solved the random 10 × 10 supercell faster than FPSS from a zero
+# state. Within a sequence of nearby problems, the comparison changes. All the times below
+# are those of one input polarization, along x, and that of FDTDX is the part of its run of
+# notebook 05 spent on this input, in proportion to its time steps.
 
 fdtdx_random = read_stored(fdtdx_name(:random, 10, 30, SUPERCELLS["fdtdx"]["dft_tol"]))
 t_fdtdx = fdtdx_random["t_solve"] * fdtdx_random["steps"][1] / sum(fdtdx_random["steps"])
@@ -117,12 +113,11 @@ t_cold = step_mean(results[:random][first(δs["random"])]["cold_time"])
         t_fdtdx)
 random_time_figure(results[:random], t_cold, t_fdtdx)
 
-# From the solution of the previous problem, FPSS solves the random supercell in 18 s for
-# steps of 0.02°, 30 s for 0.05° and 64 s for 0.2°, against about 108 s for FDTDX: 6,
-# 3.6 and 1.7 times faster. Only for steps of 2° does FDTDX remain faster. The time of FDTDX is
-# here that of a run from zero; how much a time-domain solver gains by starting from the
-# previous fields is not measured in this notebook, but it must still wait for the decay
-# of the transient that the change of the structure starts.
+# From the solution of the previous problem, FPSS solves the random supercell faster than
+# FDTDX for the small steps, as the figure shows, and FDTDX remains faster only for the
+# largest ones. The time of FDTDX is here that of a run from zero; how much a time-domain
+# solver gains by starting from the previous fields is not measured in this notebook, but it
+# must still wait for the decay of the transient that the change of the structure starts.
 
 # ## Perspectives
 #

@@ -69,6 +69,16 @@ spheres = [
     ["b7", 0.2, -1.8, 0.9, 0.5, 1.59],
 ]
 
+# The cytoplasm of the cell alone, for the check of MSTM against the Mie theory
+# (references/mie_check.py, notebook 00): the largest sphere of the examples, where the
+# order of the Mie series matters most for the backscattered near field.
+[cytoplasm]
+description = "cytoplasm of the cell alone, r = 5 µm, n = 1.36"
+windows = [[15.49, 96]]
+spheres = [
+    ["cytoplasm", 0.0, 0.0, 0.0, 5.0, 1.36],
+]
+
 # Cell (10 µm): cytoplasm, off-centre nucleus with one nucleolus, three lipid droplets.
 # The lipid droplets, of highest contrast, scatter at large angles and backward.
 [cell]

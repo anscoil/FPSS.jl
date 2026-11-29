@@ -19,7 +19,20 @@ function drop_html_images!(path)
     nb = JSON.parsefile(path)
     for cell in nb["cells"], out in get(cell, "outputs", [])
         data = get(out, "data", nothing)
-        data isa AbstractDict && haskey(data, "image/png") && delete!(data, "text/html")
+        (data isa AbstractDict && haskey(data, "image/png") && haskey(data, "text/html")) ||
+            continue
+        # The HTML copy carries the display size of the figure, half its pixels at the
+        # resolution of CairoMakie: it is kept as the metadata of the PNG
+        html = data["text/html"]
+        html = html isa AbstractVector ? join(html) : string(html)
+        w = match(r"width=['\"]?(\d+)", html)
+        h = match(r"height=['\"]?(\d+)", html)
+        if !isnothing(w) && !isnothing(h)
+            haskey(out, "metadata") || (out["metadata"] = Dict{String, Any}())
+            out["metadata"]["image/png"] = Dict("width" => parse(Int, w[1]),
+                                                "height" => parse(Int, h[1]))
+        end
+        delete!(data, "text/html")
     end
     open(io -> write(io, JSON.json(nb)), path, "w")
 end

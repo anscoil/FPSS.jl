@@ -29,8 +29,8 @@
 #
 # The grating is invariant along y, so that one row of pixels describes it. In TE, the
 # electric field is along the lines and has no component along z. The scalar wave
-# equation is then exact, and sFPSS-S solves the same discrete problem as vFPSS-S in about
-# half the time. In TM, the field crosses the walls and only the vectorial model applies.
+# equation is then exact, and sFPSS-S solves the same discrete problem as vFPSS-S, at a
+# lower cost. In TM, the field crosses the walls and only the vectorial model applies.
 # The sections on the convergence of the solver use the vectorial model in both
 # polarizations, so that they can be compared.
 #
@@ -45,8 +45,7 @@
 # option, one wavelength per Julia thread, so that Julia should be started with several
 # threads. The notebook takes a minute or two, most of it spent in FMMAX and in the
 # compilation, and the results are kept in `data/` with their settings. The paper uses the
-# same structure with scans of 1 nm and more grids, and the comments below summarize its
-# results.
+# same structure with scans of 1 nm and more grids.
 
 using FPSS
 using CairoMakie
@@ -66,8 +65,8 @@ structure_figure()
 
 # ## The spectrum
 #
-# FMMAX uses the orders −40 to 40, every 4 nm; its own error, measured against 161 orders,
-# is a few 10⁻⁵, well below that of FPSS. FPSS is computed every 8 nm, with 80 pixels per
+# FMMAX uses the orders −40 to 40, every 4 nm. Its own error, measured in the paper against
+# 161 orders, is well below that of FPSS. FPSS is computed every 8 nm, with 80 pixels per
 # period (Δx = 11 nm) and 120 slices (Δz = 0.8 nm). The reference index is 1.9494 + 0.05i,
 # whose real part is close to √(n1·n2) for reasons given in the section on the gauge. GMRES
 # stops at a relative residual of 10⁻⁹.
@@ -86,14 +85,14 @@ spectrum = cached("grating_spectrum", (LAMS, G)) do
 end
 spectrum_figure(ref, spectrum)
 
-# Both models follow FMMAX over the whole spectrum, resonances included, with an RMS
-# difference of a few 10⁻⁴; the largest differences sit on the steep flanks of the
-# resonances, where a small shift of a peak changes R a lot. The energy balance R + T = 1
-# holds to about 10⁻⁴. Its small defect comes from the imaginary part of the reference
-# index, which makes the propagation steps slightly lossy; it is an error of the splitting
-# and decreases as Δz². GMRES needs about ten iterations in TE and thirty in TM. In TE,
-# sFPSS-S and vFPSS-S agree to the tolerance of the solver, and the scalar model takes half
-# the time.
+# Both models follow FMMAX over the whole spectrum, resonances included. The largest
+# differences sit on the steep flanks of the resonances, where a small shift of a peak
+# changes R a lot. The table gives the differences, the defect of the energy balance R + T =
+# 1, the iterations and the times. The small defect of the energy balance comes from the
+# imaginary part of the reference index, which makes the propagation steps slightly lossy;
+# it is an error of the splitting and decreases as Δz². GMRES needs more iterations in TM
+# than in TE. In TE, sFPSS-S and vFPSS-S agree to the tolerance of the solver, and the
+# scalar model is faster.
 
 spectrum_table(ref, spectrum)
 
@@ -102,7 +101,7 @@ spectrum_table(ref, spectrum)
 # The TE resonance near 1.76 µm is a few nanometers wide. It is computed here with steps
 # of 1 nm, with sFPSS-S and 40, 80 and 160 pixels per period. On such a narrow peak, the
 # error of R mostly measures the shift of the peak relative to FMMAX. This shift decreases
-# as the grid is refined; the paper finds about 0.01 nm with 160 pixels.
+# as the grid is refined.
 
 const LAMS_ZOOM = filter(λ -> 1.7305 <= λ <= 1.7805, scan_lambdas(1))
 ref_zoom = fmmax(LAMS_ZOOM, 40; name = "zoom")
@@ -157,7 +156,7 @@ near_field_figure(maps; titles = [@sprintf("%s, λ = %.4f µm, R = %.2f", s.pol,
 # The grid is refined from 20 to 160 pixels per period, with nz = 3Nx/2 slices, a ratio that
 # keeps the stiffness value s of the next section near 0.33. The reflectance is computed at
 # 66 wavelengths, every 16 nm, and compared with FMMAX using the orders −80 to 80, whose own
-# error is below 10⁻⁵; the error is the root mean square of R − R_FMMAX over these
+# error is negligible here. The error is the root mean square of R − R_FMMAX over these
 # wavelengths. With the symmetric splitting, the error due to Δz is already
 # negligible at these slice thicknesses, so that the error measured here is that of Δx.
 
@@ -173,9 +172,9 @@ conv = cached("grating_convergence", (LAMS_CONV, NXS)) do
 end
 conv_table = convergence_table(ref80, conv, NXS);
 
-# In both polarizations, the error decreases about as Δx^1.7, and reaches about 10⁻⁴ with
-# 160 pixels per period. On these grids, the walls of the groove fall on pixel edges; the
-# last section moves them.
+# In both polarizations, the error decreases steadily as the pixels are refined, faster than
+# at first order, as the slopes of the figure show. On these grids, the walls of the groove
+# fall on pixel edges; the last section moves them.
 
 convergence_figure(conv_table)
 
@@ -218,18 +217,19 @@ end
 stiffness_figure(stiff; itmax = 300)
 
 # The grids with different numbers of pixels do fall on a single curve. As long as s stays
-# below about 0.7, GMRES converges in a few tens of iterations whatever the number of
+# well below one, GMRES converges in a moderate number of iterations whatever the number of
 # pixels, and it fails once s exceeds about one. Along a row of the map, at a fixed number
 # of pixels, more slices lower s and the number of iterations. Along a column, at a fixed
 # number of slices, more pixels raise them: when the pixels are refined, the slices must be
 # refined with them.
 #
-# One case is worse than a failure. With 160 pixels and 15 slices (s = 5.4), GMRES stops
-# after 2 iterations and reports convergence, although R + T − 1 is about 2.4 (in red).
+# One case is worse than a failure. With 160 pixels and 15 slices, far beyond the limit,
+# GMRES stops almost at once and reports convergence, although the energy balance is
+# grossly violated (in red).
 # The round trip amplifies the stiff orders so much that the residual computed by GMRES
 # no longer means anything.
 #
-# In TE, GMRES takes 8 or 9 iterations on every grid:
+# In TE, GMRES takes about the same small number of iterations on every grid:
 
 iteration_table(stiff, :TE; itmax = 300)
 
@@ -278,12 +278,11 @@ end
 gauge_figure(gauge; itmax = 300)
 
 # In TE, the gauge hardly matters. In TM, the number of iterations is smallest when the
-# reference index is near √(n1·n2) ≈ 1.95, and grows on both sides, by a factor of about
-# four at 1.2 and 3.4; with the reference equal to the air or to the lines, GMRES does not
-# converge. The iterations thus follow the larger of the two values of ρ², but not in
-# proportion to it: in the grating, the slowest eigenvalue of the round trip comes much
-# closer to one than ρ² predicts. We attribute this to the singular fields at the walls,
-# without having analyzed it further.
+# reference index is near √(n1·n2) and grows on both sides. With the reference equal to the
+# air or to the lines, GMRES does not converge. The iterations thus follow the larger of the
+# two values of ρ², but not in proportion to it: in the grating, the slowest eigenvalue of
+# the round trip comes much closer to one than ρ² predicts. We attribute this to the
+# singular fields at the walls, without having analyzed it further.
 
 # ### A grazing order in a real reference
 #
@@ -293,8 +292,8 @@ gauge_figure(gauge; itmax = 300)
 # the lines of index 3.8. In the basis of the reference, the kicks then act on these
 # orders as a gain rather than as a phase, and each pass amplifies them by about e^(g·h),
 # with g ≈ k0²·Δε/(2κ), which grows without bound as κ tends to zero. The round trip then
-# has an eigenvalue far larger than 10¹⁶, so that no digit of the computation survives in
-# double precision, and the solver converges on noise. An imaginary part of n0 bounds κ
+# has an eigenvalue so large that no digit of the computation survives in double
+# precision, and the solver converges on noise. An imaginary part of n0 bounds κ
 # from below and prevents this.
 #
 # The two runs below are in TE, with 40 pixels and 80 slices, first with n0 = 1.95 and
@@ -311,8 +310,8 @@ for r in pitfall
     @printf("|R+T-1| = %8.1e, true residual %8.1e\n", abs(r.R + r.T - 1), r.residual)
 end
 
-# With the real reference, GMRES reports convergence after two iterations, on a reflectance
-# of the order of 10³⁰ that its true residual exposes at once. With the imaginary part, it
+# With the real reference, GMRES reports convergence almost at once, on an absurd
+# reflectance that its true residual exposes immediately. With the imaginary part, it
 # converges normally, to a physical result. Together with the stiff case above, this shows
 # that a solution should be checked, either by its true residual or, in a lossless
 # structure, by R + T, which costs nothing.
@@ -349,18 +348,18 @@ cut = cached("grating_smoothing", (LAMS_CONV, NX_CUT)) do
 end
 smooth_table = smoothing_table(ref80, cut, conv);
 
-# The staircase converges only to first order, and is 3 to 15 times less accurate than with
-# the walls on pixel edges. The isotropic smoothing is worse still, because the arithmetic
-# mean is the wrong effective permittivity for the field normal to a wall. Kottke's tensor
-# restores both the accuracy and the order of about 1.7 found with the walls on pixel edges.
+# The staircase converges only to first order, and is much less accurate than with the
+# walls on pixel edges. The isotropic smoothing is worse still, because the arithmetic mean
+# is the wrong effective permittivity for the field normal to a wall. Kottke's tensor
+# restores both the accuracy and the order found with the walls on pixel edges.
 
 smoothing_figure(smooth_table, grid(; Nx = 24, shift = 0.3))
 
 # ## Summary
 #
 # On this resonant grating of strong contrast, the converged vectorial split step
-# reproduces FMMAX in both polarizations, with an error that decreases as Δx^1.7. In TE,
-# the scalar model solves the same problem as the vectorial one, in half the time.
+# reproduces FMMAX in both polarizations, with an error that decreases faster than at first
+# order in Δx. In TE, the scalar model solves the same problem as the vectorial one, faster.
 #
 # The slice thickness is set by the stiffness condition in TM: the value s, proportional
 # to Δz/Δx, must stay below about one, so that the slices must be refined with the

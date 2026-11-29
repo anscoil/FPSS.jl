@@ -15,6 +15,7 @@ const SRC = joinpath(DOCS, "src")
 const NOTEBOOKS = joinpath(DOCS, "..", "examples", "notebooks")
 const TUTORIALS = joinpath(SRC, "tutorials")
 const REPO = "https://github.com/anscoil/FPSS.jl"
+const PRETTY = get(ENV, "CI", "false") == "true"   # pretty URLs on the CI only
 
 Literate.markdown(joinpath(DOCS, "literate", "getting_started.jl"), SRC;
                   documenter = true, credit = false)
@@ -33,6 +34,12 @@ function fenced(io, lang, body)
     println(io, fence, lang, "\n", body, "\n", fence, "\n")
 end
 
+"""Display width of a PNG output, from its metadata (see examples/make_notebooks.jl)."""
+function png_width(out)
+    meta = get(get(out, "metadata", Dict()), "image/png", nothing)
+    meta isa AbstractDict && haskey(meta, "width") ? meta["width"] : nothing
+end
+
 function write_output(io, out, name, k)
     kind = get(out, "output_type", "")
     if kind == "stream"
@@ -43,7 +50,16 @@ function write_output(io, out, name, k)
             file = "$(name)_$(k).png"
             png = base64decode(replace(text(data["image/png"]), r"\s" => ""))
             write(joinpath(TUTORIALS, "figures", file), png)
-            println(io, "![](figures/$file)\n")
+            width = png_width(out)
+            if isnothing(width)
+                println(io, "![](figures/$file)\n")
+            else
+                # Display size of the figure: raw HTML, whose path Documenter does not
+                # rewrite, hence the level added by the pretty URLs
+                src = (PRETTY ? "../" : "") * "figures/$file"
+                println(io, "```@raw html\n<img src=\"$src\" width=\"$width\" alt=\"\">",
+                        "\n```\n")
+            end
         elseif haskey(data, "image/svg+xml")
             file = "$(name)_$(k).svg"
             write(joinpath(TUTORIALS, "figures", file), text(data["image/svg+xml"]))
@@ -96,7 +112,7 @@ makedocs(;
          modules = [FPSS],
          authors = "Nicolas Barré",
          sitename = "FPSS.jl",
-         format = Documenter.HTML(; prettyurls = get(ENV, "CI", "false") == "true",
+         format = Documenter.HTML(; prettyurls = PRETTY,
                                   canonical = "https://anscoil.github.io/FPSS.jl",
                                   edit_link = "main", size_threshold = 2^22,
                                   size_threshold_warn = 2^20),

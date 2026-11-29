@@ -1,10 +1,11 @@
 # # Check of the installation
 #
-# This notebook checks, in about a minute, that the examples have what they need: FPSS
+# This notebook checks, in a few minutes, that the examples have what they need: FPSS
 # in Julia, the Python environment of the reference codes (FMMAX, FDTDX and miepython),
 # and MSTM. It computes the reflection of a homogeneous slab at normal incidence with the
 # scalar and vectorial models of FPSS and with FMMAX, and compares the results with the
-# Airy formula.
+# Airy formula. It then checks MSTM, the reference of the tomography examples, against
+# the Mie theory on single spheres.
 #
 # The README describes the installation of the conda environment, of the Julia
 # environment and kernel, and of MSTM. Jupyter should be started from the activated conda
@@ -84,9 +85,9 @@ foreach(((k, v),) -> println(rpad(k, 14), " largest error on R: ", v), pairs(err
 all(<(1e-10), values(errors)) ? println("FPSS and FMMAX agree with the Airy formula") :
     @warn "FPSS or FMMAX does not agree with the Airy formula"
 
-# The three computations agree with the Airy formula to 10⁻¹⁰, so that their markers fall
-# on top of each other; they are drawn hollow and of different sizes, so that each one
-# remains visible.
+# The three computations agree with the Airy formula, as the errors printed above show, so
+# that their markers fall on top of each other. They are drawn hollow and of different
+# sizes, so that each one remains visible.
 
 fig = Figure(size = (600, 320))
 ax = Axis(fig[1, 1]; xlabel = "wavelength (µm)", ylabel = "reflection",
@@ -109,9 +110,49 @@ fig
 # `references/build_mstm.py`.
 
 status = mstm_status()
-if status.built && status.tag == "fmt16+order_host"
+mstm_ready = status.built && status.tag == "fmt16+order_host"
+if mstm_ready
     println("MSTM built: ", relpath(status.exe))
 else
     @warn "MSTM is not built: run `python examples/references/build_mstm.py` from the \
            activated conda environment"
+end
+
+# ## MSTM against the Mie theory
+#
+# MSTM computes the field of several spheres, nested or not, as a series of vector
+# spherical waves. For a single sphere, the Mie theory gives the same field
+# independently, and miepython computes it. The script `mie_check.py` compares the two on
+# the planes where the tomography examples compare their models, 1 µm in front of the
+# sphere (the reflected field) and 1 µm behind it (the transmitted field), for the
+# scattered field, the total field minus the incident wave. The spheres are the weak
+# sphere and the polystyrene bead of notebook 01, and the cytoplasm of the cell of
+# notebook 02 alone, the largest sphere of the examples.
+#
+# This check matters most for the reflected field, which is much weaker than the field
+# scattered forward and needs many terms of the series. The Mie order of a
+# sphere in MSTM is chosen by a rule on its size parameter in the vacuum, whereas the
+# series converges on the size parameter in the medium. In water, the rule stops the
+# series of the cytoplasm at the order 80 instead of 101, which spoils its backscattered
+# near field. The build of `build_mstm.py` patches the rule to use the index
+# of the medium, and the comparison below is made with the patched build.
+
+using Printf
+mie_spheres = [("sphere", 8.7, 64), ("bead", 8.7, 64), ("cytoplasm", 15.49, 96)]
+if mstm_ready
+    mie = [run_reference("mie_check.py", (; phantom, W, N);
+                         output = "setup_mie_$phantom.npz")
+           for (phantom, W, N) in mie_spheres]
+    println("\nRelative difference of the scattered field, MSTM against Mie:")
+    println(rpad("case", 12), rpad("reflected", 12), "transmitted")
+    for ((phantom, _, _), m) in zip(mie_spheres, mie)
+        println(rpad(phantom, 12), rpad(@sprintf("%.1e", only(m["dR"])), 12),
+                @sprintf("%.1e", only(m["dT"])))
+    end
+    worst = maximum(max(only(m["dR"]), only(m["dT"])) for m in mie)
+    if worst < 1e-3
+        println("MSTM agrees with the Mie theory")
+    else
+        @warn "MSTM departs from the Mie theory by $(round(worst; sigdigits = 2))"
+    end
 end

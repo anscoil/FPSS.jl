@@ -28,9 +28,9 @@
 # and COMPUTE_REFERENCES = true computes them all again for comparison.
 #
 # For the straight pillar, FMMAX is exact along z, since the pillar is a single layer, and
-# its only error comes from the truncation of the Fourier series. The reference uses
-# 1605 terms; doubling them changes the result by about 10⁻³, which we take as its
-# uncertainty.
+# its only error comes from the truncation of the Fourier series. The reference uses 1605
+# terms, and the change of the result when they are doubled is taken as its uncertainty,
+# `straight_uncertainty` in `pillars/pillars.toml`.
 #
 # The scalloped pillar is harder for FMMAX, which must replace the curved sidewall by a
 # staircase of L flat layers, and whose error decreases slowly with L because of the sharp
@@ -38,9 +38,9 @@
 # layers. With 401 terms, the results at 96 and 192 layers are combined as in a Richardson
 # extrapolation, assuming an error proportional to 1/L²: T(∞) ≈ (4·T(192) − T(96))/3. The
 # correction T(∞) − T(96) found in this way is then added to the more accurate result with
-# 793 terms and 96 layers. The uncertainty of this reference, about 5×10⁻³, reflects both
-# the truncation of the Fourier series and the order assumed in the extrapolation, the
-# observed one being closer to 1.6 than to 2.
+# 793 terms and 96 layers. The uncertainty of this reference, `scalloped_uncertainty` in
+# `pillars/pillars.toml`, reflects both the truncation of the Fourier series and the order
+# assumed in the extrapolation, the observed one being lower than 2.
 #
 # No error smaller than the uncertainty of the reference can be measured against it; the
 # figures show this level as a gray band. FMMAX also appears in the comparisons with fewer
@@ -121,12 +121,12 @@ rotation_figure(rotation, ref401)
 
 # The pillar behaves as a quarter-wave plate whose axes follow its rotation: the converted
 # power vanishes when the axes are aligned with the input and peaks at 45°. The two codes
-# give the same curves, within about 2×10⁻²; at these settings FMMAX is the more accurate of
-# the two, as the errors against the reference printed below show.
+# give the same curves, within the difference printed below, and at these settings FMMAX is
+# the more accurate of the two, as the errors against the reference show.
 #
 # The rotated pillar is not exactly a rotated wave plate. The cell does not turn with the
 # pillar, so that the coupling between neighboring pillars changes with θ; the last printed
-# line measures this departure, of the order of 10⁻² in both codes, a physical effect rather
+# line measures this departure, of the same size in both codes, a physical effect rather
 # than a numerical one.
 
 T_paper, unc_straight = straight_reference(straight; compute = COMPUTE_REFERENCES)
@@ -144,7 +144,7 @@ run_table([("vFPSS-S, 19 angles", num_rot, rotation)])
 
 # The table compares the cost of the whole rotation. This pillar, invariant along z, is the
 # most favorable case for FMMAX, a single layer, and FMMAX reaches a given accuracy faster
-# than vFPSS-S, by a factor of 1.5 to 2 in the paper.
+# than vFPSS-S.
 
 @printf("%-22s %16s %10s\n", "19 angles", "error (0, 45°)", "time (s)")
 @printf("%-22s %16.1e %10.1f\n", "FMMAX, 401 terms",
@@ -187,26 +187,24 @@ fmmax_error(n, j) = ref_error(jones(fmmax_runs[n]), j)
 fmmax_errors = Dict(n => max(fmmax_error(n, 1), fmmax_error(n, 2)) for n in (400, 800))
 convergence_figure(rows, fmmax_errors, unc_straight)
 
-# With Kottke's smoothing, vFPSS-S converges at about second order, and reaches a few 10⁻³
-# with 80 pixels, close to the uncertainty of the reference. At 45° the convergence is
+# With Kottke's smoothing, vFPSS-S converges quickly as the pixels shrink, and comes close
+# to the uncertainty of the reference on the finest grid. At 45° the convergence is
 # regular. At θ = 0 it is not: the error hardly improves from 40 to 60 pixels, then drops
 # again at 80. This comes from the grid rather than from the method. At θ = 0, the walls at
 # the tips of the ellipse are parallel to the grid, and the error depends on where they fall
 # relative to the pixels: on a pixel edge with 40 and 80 pixels, in the middle of a pixel
-# with 20 and 60. Each family of grids converges at second order, but the first is more
+# with 20 and 60. Each family of grids converges regularly, but the first is more
 # accurate than the second, and going from 40 to 60 pixels jumps from one family to the
 # other. The number of slices is not the cause: it grows with the number of pixels, and the
 # splitting error stays below that of the transverse grid.
 #
-# The staircase is far less accurate, with errors between 0.25 and 0.9 on the larger of the
-# two angles, and shows no convergence on these grids: its error jumps from one grid to the
-# next as whole pixels enter or leave the pillar. It does converge on finer grids: with the
-# pillar moved by a fraction of a pixel, so that no wall falls exactly on a pixel center,
-# the runs of the paper bring its error to about 10⁻² with 120 pixels, but erratically, and
-# it needs about twice as many pixels per side as Kottke's smoothing for the same accuracy,
-# that is about ten times the cost. Near the wall, a staircase cannot represent the field
-# normal to it, which is singular at this contrast; the effective permittivity of the cut
-# pixels is what makes grids of a few tens of pixels accurate.
+# The staircase is far less accurate and shows no convergence on these grids: its error
+# jumps from one grid to the next as whole pixels enter or leave the pillar. In the runs of
+# the paper, with the pillar moved by a fraction of a pixel so that no wall falls exactly on
+# a pixel center, it does converge on finer grids, but erratically, and it needs many more
+# pixels than Kottke's smoothing for the same accuracy. Near the wall, a staircase cannot
+# represent the field normal to it, which is singular at this contrast; the effective
+# permittivity of the cut pixels is what makes grids of a few tens of pixels accurate.
 
 run_table([("vFPSS-S, $(c.Nx) px, $(c.smoothing)", c.num, c.res) for c in convergence])
 
@@ -263,12 +261,12 @@ points = vcat([(; code = "FMMAX, 401 terms", label = "L = $L", angle = ANGLES[j]
                for (Nx, s) in scallop_runs for j in 1:2])
 cost_figure(points, unc_scallop; title = "scalloped pillar", legend = :rt)
 
-# Here vFPSS-S reaches a given accuracy several times faster than FMMAX, six to twelve times
-# in the paper, and with 60 pixels its error already falls within the uncertainty of the
-# reference. FMMAX converges slowly with the number of layers, because of the cusps of the
-# profile, and remains limited by its 401 Fourier terms. Its best case also flatters it:
-# with a profile that does not repeat, such as a tapered wall, it would have to solve every
-# layer, about five times slower with 96 layers. The table gives the errors at both angles.
+# Here vFPSS-S reaches a given accuracy several times faster than FMMAX, and on the finest
+# grid its error falls within the uncertainty of the reference. FMMAX converges slowly
+# with the number of layers, because of the cusps of the profile, and remains limited by
+# its 401 Fourier terms. Its best case also flatters it: with a profile that does not
+# repeat, such as a tapered wall, it would have to solve every layer, which is several
+# times slower. The table gives the errors at both angles.
 
 @printf("%-26s %14s %14s\n", "", "error, θ = 0", "error, θ = 45°")
 for (code, label) in unique((q.code, q.label) for q in points)
@@ -284,11 +282,11 @@ jones_table(vcat(["reference of the paper" => T_scallop[1, :, :]],
 
 # ### The scalloped pillar as it rotates
 #
-# The same curves as for the straight pillar. With 40 pixels and 48 layers, each code is off
-# by about 2×10⁻² and the curves visibly differ, so that both are run finer here: vFPSS-S
-# with 60 pixels and FMMAX with 96 layers. FMMAX then needs about 13 minutes for the 19
-# angles; its results are stored in `pillars/scalloped_rotation_fmmax.toml` and read back,
-# unless the file is missing or COMPUTE_SCALLOP_ROTATION is set to true.
+# The same curves as for the straight pillar. With 40 pixels and 48 layers, the curves of
+# the two codes visibly differ, so that both are run finer here: vFPSS-S with 60 pixels and
+# FMMAX with 96 layers. FMMAX then needs several minutes for the 19 angles. Its results are
+# stored in `pillars/scalloped_rotation_fmmax.toml` and read back, unless the file is
+# missing or COMPUTE_SCALLOP_ROTATION is set to true.
 
 const COMPUTE_SCALLOP_ROTATION = false
 const LAYERS_ROTATION = 96
@@ -307,8 +305,8 @@ end
 rotation_figure(scallop_rotation, ref_scallop;
                 label_ref = "FMMAX ($LAYERS_ROTATION layers)")
 
-# The two codes now agree to about 10⁻², and at θ = 0, where the reference is known, vFPSS-S
-# is the more accurate of the two.
+# The two codes now agree closely, and at θ = 0, where the reference is known, vFPSS-S is
+# the more accurate of the two, as printed below.
 
 @printf("vFPSS-S (60 pixels) against FMMAX (401 terms, 96 layers), %d angles: %.1e\n",
         length(THETAS), jones_error(scallop_rotation.T, jones(ref_scallop)))
@@ -326,7 +324,7 @@ rotation_figure(scallop_rotation, ref_scallop;
 # with pixels from 20 down to 7.5 nm. FDTDX has its own subpixel smoothing, which gives each
 # voxel a single fill fraction for all the components of the field; the script of the paper
 # instead writes Kottke's tensor into FDTDX at the position of each component on the Yee
-# grid. The runs at 10 and 7.5 nm take about half an hour on the GPU of the paper; their
+# grid. The runs at 10 and 7.5 nm are long, even on a GPU. Their
 # results are stored in `pillars/straight_fdtdx_*.toml` and read back, unless a file is
 # missing or COMPUTE_FDTDX_FINE is set to true.
 
@@ -355,11 +353,10 @@ if RUN_FDTDX
 end
 
 # With Kottke's tensor, FDTDX converges toward the reference as vFPSS-S does, and at the
-# same pixel the two codes reach similar accuracies, vFPSS-S being slightly better from
-# 15 nm down. The built-in smoothing of FDTDX is two to three times less accurate at 45°,
-# and irregular at θ = 0, where the walls parallel to the grid produce the same alignment
-# effect as for vFPSS-S. FDTDX with Kottke's tensor is therefore a sound reference for the
-# supercells, at pixels of 20 nm or less.
+# same pixel the two codes reach similar accuracies, as the table below shows. The built-in
+# smoothing of FDTDX is less accurate at 45°, and irregular at θ = 0, where the walls
+# parallel to the grid produce the same alignment effect as for vFPSS-S. FDTDX with Kottke's
+# tensor is therefore a sound reference for the supercells, at pixels of 20 nm or less.
 
 if RUN_FDTDX
     @printf("%-28s %14s %14s %10s\n", "", "error, θ = 0", "error, θ = 45°",
@@ -373,11 +370,11 @@ end
 
 # ## Summary
 #
-# On both unit cells, vFPSS-S converges toward the references as the pixels shrink,
-# provided that the cut pixels take Kottke's effective permittivity; a staircase is one or
-# two orders of magnitude less accurate on the same grids, and erratic. Which code is faster depends on the structure. On the straight pillar,
-# a single layer for FMMAX, FMMAX reaches a given accuracy faster. On the scalloped pillar,
-# FMMAX converges slowly with the number of layers of its staircase, whereas vFPSS-S
-# follows the continuous profile at a cost that does not depend on it, and becomes several
-# times faster. FDTDX with Kottke's tensor converges toward the same reference, which
-# validates it for the supercells of notebook 05.
+# On both unit cells, vFPSS-S converges toward the references as the pixels shrink, provided
+# that the cut pixels take Kottke's effective permittivity. A staircase is much less
+# accurate on the same grids, and erratic. Which code is faster depends on the structure. On
+# the straight pillar, a single layer for FMMAX, FMMAX reaches a given accuracy faster. On
+# the scalloped pillar, FMMAX converges slowly with the number of layers of its staircase,
+# whereas vFPSS-S follows the continuous profile at a cost that does not depend on it, and
+# becomes several times faster. FDTDX with Kottke's tensor converges toward the same
+# reference, which validates it for the supercells of notebook 05.
