@@ -18,12 +18,11 @@ The fixed point is solved by Krylov methods, and the kernels run unchanged on th
 on CUDA GPUs, which makes structures of millions of unknowns, such as tomographic samples
 or metasurfaces of a hundred nanopillars, tractable on a single graphics card.
 
-FPSS.jl is the companion code of the paper *From the beam propagation method to
-full-wave vectorial solutions: a fixed-point split-step formulation for tomography and
-nanophotonics*, whose results its notebooks reproduce. It generalizes to bidirectional
-propagation the unidirectional split-step components of
-[FluxOptics.jl](https://github.com/anscoil/FluxOptics.jl), a library of differentiable
-optical simulation, into which it is meant to be integrated.
+FPSS.jl is the companion code of the paper *From the beam propagation method to full-wave vectorial solutions:
+a fixed-point split-step forward model for optical diffraction tomography and nanophotonics*,
+whose results its notebooks reproduce. It generalizes to bidirectional propagation the
+unidirectional split-step components of [FluxOptics.jl](https://github.com/anscoil/FluxOptics.jl),
+a library of differentiable optical simulation, into which it is meant to be integrated.
 
 ## The package
 
