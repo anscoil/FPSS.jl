@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Check of the installation · FPSS.jl</title><meta name="title" content="Check of the installation · FPSS.jl"/><meta property="og:title" content="Check of the installation · FPSS.jl"/><meta property="twitter:title" content="Check of the installation · FPSS.jl"/><meta name="description" content="Documentation for FPSS.jl."/><meta property="og:description" content="Documentation for FPSS.jl."/><meta property="twitter:description" content="Documentation for FPSS.jl."/><meta property="og:url" content="https://anscoil.github.io/FPSS.jl/tutorials/00_setup/"/><meta property="twitter:url" content="https://anscoil.github.io/FPSS.jl/tutorials/00_setup/"/><link rel="canonical" href="https://anscoil.github.io/FPSS.jl/tutorials/00_setup/"/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">FPSS.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><a class="tocitem" href="../../getting_started/">Getting started</a></li><li><span class="tocitem">Tutorials</span><ul><li><a class="tocitem" href="../">Tutorials</a></li><li class="is-active"><a class="tocitem" href>Check of the installation</a><ul class="internal"><li><a class="tocitem" href="#The-Python-environment"><span>The Python environment</span></a></li><li><a class="tocitem" href="#The-slab-with-FPSS"><span>The slab with FPSS</span></a></li><li><a class="tocitem" href="#MSTM"><span>MSTM</span></a></li></ul></li><li><a class="tocitem" href="../01_tomography/">Spheres in water: transmitted and reflected fields against an exact solution</a></li><li><a class="tocitem" href="../02_tomography_cell/">A model cell and a cluster of beads: inclusions and multiple scattering</a></li><li><a class="tocitem" href="../03_grating/">A resonant grating: resonances, discretization and convergence of the solver</a></li><li><a class="tocitem" href="../04_pillars/">Nanopillar unit cells: a straight and a scalloped pillar against FMMAX and FDTDX</a></li><li><a class="tocitem" href="../05_supercells/">Supercells of scalloped pillars: FPSS against FDTDX</a></li><li><a class="tocitem" href="../06_warmstart/">Warm start on nearby problems</a></li></ul></li><li><span class="tocitem">Reference</span><ul><li><a class="tocitem" href="../../api/fields/">Fields and media</a></li><li><a class="tocitem" href="../../api/components/">Components</a></li><li><a class="tocitem" href="../../api/permittivity/">Permittivity</a></li><li><a class="tocitem" href="../../api/system/">System and solvers</a></li><li><a class="tocitem" href="../../api/extending/">New components</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Tutorials</a></li><li class="is-active"><a href>Check of the installation</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Check of the installation</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/anscoil/FPSS.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/anscoil/FPSS.jl/blob/main/examples/literate/00_setup.jl" title="View source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Check-of-the-installation"><a class="docs-heading-anchor" href="#Check-of-the-installation">Check of the installation</a><a id="Check-of-the-installation-1"></a><a class="docs-heading-anchor-permalink" href="#Check-of-the-installation" title="Permalink"></a></h1><p>This notebook checks, in about a minute, that the examples have what they need: FPSS in Julia, the Python environment of the reference codes (FMMAX, FDTDX and miepython), and MSTM. It computes the reflection of a homogeneous slab at normal incidence with the scalar and vectorial models of FPSS and with FMMAX, and compares the results with the Airy formula.</p><p>The README describes the installation of the conda environment, of the Julia environment and kernel, and of MSTM. Jupyter should be started from the activated conda environment, so that the reference scripts find its Python; otherwise, FPSS_PYTHON gives the Python to use.</p><pre><code class="language-julia hljs">const DEVICE = Symbol(get(ENV, &quot;FPSS_DEVICE&quot;, &quot;cpu&quot;))   # :gpu: FPSS_DEVICE=gpu, see make_notebooks.jl
+
+using FPSS
+using CairoMakie
+include(&quot;common.jl&quot;)
+println(&quot;Julia $(VERSION), $(Threads.nthreads()) threads, FPSS $(pkgversion(FPSS))&quot;)</code></pre><pre><code class="nohighlight hljs">Precompiling packages...
+   3460.6 ms  ✓ FPSS
+  1 dependency successfully precompiled in 4 seconds. 106 already precompiled.
+Julia 1.12.4, 12 threads, FPSS 0.1.0-dev</code></pre><h2 id="The-Python-environment"><a class="docs-heading-anchor" href="#The-Python-environment">The Python environment</a><a id="The-Python-environment-1"></a><a class="docs-heading-anchor-permalink" href="#The-Python-environment" title="Permalink"></a></h2><p>The script <code>check_python.py</code> prints the versions of the reference codes and computes the slab with FMMAX, with one Fourier order and both polarizations, over a range of wavelengths. Its output appears below as it runs, and its results come back as Julia arrays.</p><pre><code class="language-julia hljs">slab = (; n_in = 1.0, n_slab = 1.5, n_out = 1.0, thickness = 0.3)    # lengths in µm
+wavelengths = collect(range(0.5, 1.0; length = 21))
+ref = run_reference(&quot;check_python.py&quot;,
+                    (; device = String(DEVICE), wavelengths, slab...);
+                    output = &quot;setup_slab_fmmax.npz&quot;, force = true)</code></pre><pre><code class="nohighlight hljs">python 3.12.16
+numpy 2.4.6
+matplotlib 3.11.2
+jax 0.12.0.1
+jaxlib 0.12.0.1
+fmmax 1.7.1
+fdtdx 0.6.3
+miepython 3.3.1
+JAX devices: [CpuDevice(id=0)]
+written: data/setup_slab_fmmax.npz</code></pre><pre><code class="nohighlight hljs">Dict{String, Vector{Float64}} with 5 entries:
+  &quot;wavelengths&quot; =&gt; [0.5, 0.525, 0.55, 0.575, 0.6, 0.625, 0.65, 0.675, 0.7, 0.72…
+  &quot;R_TM&quot;        =&gt; [0.056587, 0.0959403, 0.125607, 0.142679, 0.147929, 0.14348,…
+  &quot;T_TM&quot;        =&gt; [0.943413, 0.90406, 0.874393, 0.857321, 0.852071, 0.85652, 0…
+  &quot;T_TE&quot;        =&gt; [0.943413, 0.90406, 0.874393, 0.857321, 0.852071, 0.85652, 0…
+  &quot;R_TE&quot;        =&gt; [0.056587, 0.0959403, 0.125607, 0.142679, 0.147929, 0.14348,…</code></pre><h2 id="The-slab-with-FPSS"><a class="docs-heading-anchor" href="#The-slab-with-FPSS">The slab with FPSS</a><a id="The-slab-with-FPSS-1"></a><a class="docs-heading-anchor-permalink" href="#The-slab-with-FPSS" title="Permalink"></a></h2><p>A plane wave at normal incidence needs a single pixel. The slab is described as a free propagation in its own medium between two sources. The system places the interfaces with the outer media, and the fixed point sums the reflections inside the slab.</p><pre><code class="language-julia hljs">function fpss_slab(λ; vectorial = false, pol = :TE)
+    (; n_in, n_slab, n_out, thickness) = slab
+    E, ds = ones(ComplexF64, 1, 1), (1.0, 1.0)
+    if vectorial
+        Z = zero(E)
+        u0 = pol === :TE ? VectorialField(Z, E, ds, λ, n_in^2) :
+                           VectorialField(E, Z, ds, λ, n_in^2)
+        s = BidirectionalSystem(VectorialSource(u0, n_in^2),
+                                VectorialSource(zero(u0), n_out^2),
+                                VectorialPropagator(u0, thickness, n_slab^2))
+        out = propagate(s, GmresSolver(s); rtol = 1e-12)
+        _, r = split_field(out.reflected, n_in^2)
+        a(u) = pol === :TE ? u.Ey[1] : u.Ex[1]
+        abs2(a(r)), abs2(a(out.transmitted)) * n_out / n_in
+    else
+        u0 = ScalarWaveField(E, ds, λ, n_in)
+        s = BidirectionalSystem(ScalarWaveSource(u0, n_in), ScalarWaveSource(zero(u0), n_out),
+                                ScalarWavePropagator(u0, thickness, n_slab))
+        out = propagate(s, GmresSolver(s); rtol = 1e-12)
+        _, r = split_field(out.reflected, n_in)
+        abs2(r.E[1]), abs2(out.transmitted.E[1]) * n_out / n_in
+    end
+end</code></pre><pre><code class="nohighlight hljs">fpss_slab (generic function with 1 method)</code></pre><p>The Airy formula gives the reflection of the slab between two equal media; at normal incidence, it is the same in TE and TM.</p><pre><code class="language-julia hljs">function airy(λ)
+    (; n_in, n_slab, thickness) = slab
+    r12 = (n_in - n_slab) / (n_in + n_slab)
+    P2 = cis(2 * 2π / λ * n_slab * thickness)
+    r = r12 * (1 - P2) / (1 - r12^2 * P2)
+    abs2(r)
+end
+
+R_airy = airy.(wavelengths)
+R_scalar = first.(fpss_slab.(wavelengths))
+R_te = first.(fpss_slab.(wavelengths; vectorial = true, pol = :TE))
+R_tm = first.(fpss_slab.(wavelengths; vectorial = true, pol = :TM))
+errors = (; FPSS_scalar = maximum(abs, R_scalar - R_airy),
+          FPSS_TE = maximum(abs, R_te - R_airy), FPSS_TM = maximum(abs, R_tm - R_airy),
+          FMMAX_TE = maximum(abs, ref[&quot;R_TE&quot;] - R_airy),
+          FMMAX_TM = maximum(abs, ref[&quot;R_TM&quot;] - R_airy))
+foreach(((k, v),) -&gt; println(rpad(k, 14), &quot; largest error on R: &quot;, v), pairs(errors))
+all(&lt;(1e-10), values(errors)) ? println(&quot;FPSS and FMMAX agree with the Airy formula&quot;) :
+    @warn &quot;FPSS or FMMAX does not agree with the Airy formula&quot;</code></pre><pre><code class="nohighlight hljs">FPSS_scalar    largest error on R: 8.326672684688674e-17
+FPSS_TE        largest error on R: 1.942890293094024e-16
+FPSS_TM        largest error on R: 1.6653345369377348e-16
+FMMAX_TE       largest error on R: 1.5959455978986625e-16
+FMMAX_TM       largest error on R: 1.5959455978986625e-16
+FPSS and FMMAX agree with the Airy formula</code></pre><p>The three computations agree with the Airy formula to 10⁻¹⁰, so that their markers fall on top of each other; they are drawn hollow and of different sizes, so that each one remains visible.</p><pre><code class="language-julia hljs">fig = Figure(size = (600, 320))
+ax = Axis(fig[1, 1]; xlabel = &quot;wavelength (µm)&quot;, ylabel = &quot;reflection&quot;,
+          title = &quot;Slab n = $(slab.n_slab), $(slab.thickness) µm, normal incidence&quot;)
+λs = range(0.5, 1.0; length = 400)
+lines!(ax, λs, airy.(λs); color = :gray60, label = &quot;Airy&quot;)
+scatter!(ax, wavelengths, R_scalar; marker = :circle, markersize = 16,
+         color = :transparent, strokecolor = :steelblue, strokewidth = 1.5,
+         label = &quot;FPSS scalar&quot;)
+scatter!(ax, ref[&quot;wavelengths&quot;], ref[&quot;R_TE&quot;]; marker = :rect, markersize = 9,
+         color = :transparent, strokecolor = :firebrick, strokewidth = 1.5, label = &quot;FMMAX&quot;)
+scatter!(ax, wavelengths, R_te; marker = :cross, markersize = 7, color = :black,
+         label = &quot;FPSS vectorial&quot;)
+axislegend(ax; position = :rt)
+fig</code></pre><p><img src="../figures/00_setup_6.png" alt/></p><h2 id="MSTM"><a class="docs-heading-anchor" href="#MSTM">MSTM</a><a id="MSTM-1"></a><a class="docs-heading-anchor-permalink" href="#MSTM" title="Permalink"></a></h2><p>MSTM is the reference of the tomography examples. It is built by <code>references/build_mstm.py</code>.</p><pre><code class="language-julia hljs">status = mstm_status()
+if status.built &amp;&amp; status.tag == &quot;fmt16+order_host&quot;
+    println(&quot;MSTM built: &quot;, relpath(status.exe))
+else
+    @warn &quot;MSTM is not built: run `python examples/references/build_mstm.py` from the \
+           activated conda environment&quot;
+end</code></pre><pre><code class="nohighlight hljs">MSTM built: references/ext/mstm</code></pre><p><em>Notebook: <a href="https://github.com/anscoil/FPSS.jl/blob/main/examples/notebooks/00_setup.ipynb"><code>examples/notebooks/00_setup.ipynb</code></a>, from its source <a href="https://github.com/anscoil/FPSS.jl/blob/main/examples/literate/00_setup.jl"><code>examples/literate/00_setup.jl</code></a>.</em></p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../">« Tutorials</a><a class="docs-footer-nextpage" href="../01_tomography/">Spheres in water: transmitted and reflected fields against an exact solution »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Sunday 29 November 2026 12:01">Sunday 29 November 2026</span>. Using Julia version 1.12.7.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
