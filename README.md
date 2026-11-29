@@ -43,7 +43,7 @@ using FPSS
 u0 = VectorialField(E, (1, 0), ds, λ, 1.0)                # x-polarized, in the air
 s = BidirectionalSystem(VectorialSource(u0, 1.0), VectorialSource(zero(u0), 1.0),
                         VectorialPropagator(u0, 0.3, 1.5^2))  # 300 nm of index 1.5
-out = propagate(s, GmresSolver(s); rtol = 1e-12)
+out = propagate(s, GmresSolver(s); rtol = 1e-5)
 _, r = split_field(out.reflected, 1.0)
 abs2(r.Ex[1])                                             # the Airy reflectance
 ```
