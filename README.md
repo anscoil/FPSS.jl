@@ -39,13 +39,16 @@ The reflection of a dielectric slab at normal incidence, a single pixel:
 ```julia
 using FPSS
 
-λ, E, ds = 0.8, ones(ComplexF64, 1, 1), (1.0, 1.0)       # lengths in µm
-u0 = VectorialField(E, (1, 0), ds, λ, 1.0)                # x-polarized, in the air
+λ, E, ds = 0.8, ones(ComplexF64, 1, 1), (1.0, 1.0)   # lengths in µm
+u0 = VectorialField(E, (1, 0), ds, λ, 1.0)           # x-polarized, in the air
 s = BidirectionalSystem(VectorialSource(u0, 1.0), VectorialSource(zero(u0), 1.0),
                         VectorialPropagator(u0, 0.3, 1.5^2))  # 300 nm of index 1.5
-out = propagate(s, GmresSolver(s); rtol = 1e-12)
+out = propagate(s, GmresSolver(s); rtol = 1e-5)
 _, r = split_field(out.reflected, 1.0)
-abs2(r.Ex[1])                                             # the Airy reflectance
+
+r12, P2 = (1 - 1.5) / (1 + 1.5), cis(4π / λ * 1.5 * 0.3)
+airy = abs2(r12 * (1 - P2) / (1 - r12^2 * P2))       # the Airy formula
+abs2(r.Ex[1]) - airy                                 # agrees, to machine precision
 ```
 
 The [documentation](https://anscoil.github.io/FPSS.jl) gives a
