@@ -116,19 +116,23 @@ set_theme!(fontsize = 15, Axis = (; titlefont = :regular));
 # contrast. We use 1.40 + 0.1i, between the indices of water and polystyrene, with which
 # BiCGStab converges quickly for both. The paper uses 1.33 + 0.1i, which gives the same
 # errors with more iterations, many more for sFPSS-S. Below the mirror, the reference index
-# is 1.33 + 0.1i and the solver GMRES-DR.
+# is 1.33 + 0.1i and the solver GMRES-DR. The truncations vFPSS-S1 and vFPSS-S2 always use
+# the real reference of the water; on the bead, they also use the filter kcut = 1
+# (`overrides`), for the reason given in the section on the bead.
 
 const BEAD = (; n0_re = 1.33, gauge_im = 0.1, dz = 0.01, step = 2, solver = "bicgstab",
               itmax = 1500)
+const FILTERED = Dict(:S1 => (; kcut = 1.0), :S2 => (; kcut = 1.0))   # truncations
 const CASES = Dict(
     :sphere => (; phantom = "sphere", window = 2, absorber = 2.0,
                 models = [:BPM, :T1, :sSN, :S1, :S2, :SN]),
     :sphere_mirror => (; phantom = "sphere", window = 2, absorber = 2.0, mirror_gap = 0.25,
                        models = [:BPM, :T1, :sSN, :S1, :S2, :SN]),
     :bead => (; phantom = "bead", window = 4, absorber = 2.0, BEAD..., n0_re = 1.40,
-              models = [:BPM, :T1, :sS, :S]),
+              models = [:BPM, :T1, :sS, :S1, :S2, :S], overrides = FILTERED),
     :bead_mirror => (; phantom = "bead", window = 4, absorber = 2.0, mirror_gap = 0.25,
-                     BEAD..., solver = "gmresdr40_f16", models = [:BPM, :T1, :sS, :S]),
+                     BEAD..., solver = "gmresdr40_f16",
+                     models = [:BPM, :T1, :sS, :S1, :S2, :S], overrides = FILTERED),
     :sphere_fine => (; phantom = "sphere", window = 5, absorber = 2.0, models = [:SN]),
     :bead_fine => (; phantom = "bead", window = 5, absorber = 2.0, BEAD..., n0_re = 1.40,
                    models = [:S]),
@@ -232,9 +236,16 @@ error_table(case_mirror)
 # ## The polystyrene bead
 #
 # The bead is 3 µm in diameter, with Δn = 0.26, and the phase delay through its center is
-# about 9 rad. With the real reference index, the truncations vFPSS-S1 and vFPSS-S2 diverge
-# at such a contrast, and they are not computed. sFPSS-S and vFPSS-S are the converged
-# solutions, with the complex reference index.
+# about 9 rad. sFPSS-S and vFPSS-S are the converged solutions, with the complex reference
+# index.
+#
+# The truncations vFPSS-S1 and vFPSS-S2 need the real reference of the water. In this
+# reference, the plane waves whose transverse wavevector lies between k_water and
+# k_polystyrene are evanescent in the water but propagate in the bead, and every pass
+# amplifies them: without a filter, one or two round trips give a result that has nothing
+# to do with the field. With the filter kcut = 1, which removes these plane waves as for
+# the lipid droplets of the cell in notebook 02, the truncations stay finite, but at this
+# contrast they remain far from MSTM, on T as on R.
 #
 # At this contrast, the forward models fail on T. The reflections inside the bead matter
 # even in the scalar model, whose converged solution reduces the error markedly, and the
@@ -255,11 +266,11 @@ profiles(case_bead; which = :T)
 
 #-
 
-field_maps(case_bead; which = :R, models = [:sS, :S])
+field_maps(case_bead; which = :R, models = [:sS, :S1, :S2, :S])
 
 #-
 
-profiles(case_bead; which = :R, models = [:sS, :S])
+profiles(case_bead; which = :R, models = [:sS, :S1, :S2, :S])
 
 #-
 

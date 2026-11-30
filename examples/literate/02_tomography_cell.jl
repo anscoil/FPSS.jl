@@ -72,13 +72,15 @@ set_theme!(fontsize = 15, Axis = (; titlefont = :regular));
 # 30°). For the cell, the truncations use the filter kcut = 1 in the reference of the
 # water, and the converged solution has its own settings (`overrides`): the reference
 # 1.33 + 0.02i, no filter, one stored plane every two slices, and BiCGStab. For the beads,
-# the slices are 10 nm thick and the converged solutions use the reference 1.33 + 0.1i;
-# the truncations diverge there and are not computed.
+# the slices are 10 nm thick and the converged solutions use the reference 1.33 + 0.1i,
+# while the truncations use the filter kcut = 1 in the reference of the water, as for the
+# bead of notebook 01.
 
 const CELL_S = (; n0_re = 1.33, gauge_im = 0.02, kcut = 0.0, step = 2,
                 solver = "bicgstab", itmax = 1500)
 const BEADS = (; n0_re = 1.33, gauge_im = 0.1, dz = 0.01, step = 2, solver = "bicgstab",
                itmax = 1500)
+const FILTERED = Dict(:S1 => (; kcut = 1.0), :S2 => (; kcut = 1.0))   # truncations
 const CASES = Dict(
     :cell => (; phantom = "cell", window = 3, absorber = 3.0, kcut = 1.0,
               models = [:BPM, :T1, :S1, :S2, :S], overrides = Dict(:S => CELL_S)),
@@ -88,9 +90,9 @@ const CASES = Dict(
     :cell30 => (; phantom = "cell", window = 4, tilt_deg = 30, dz = 0.04, absorber = 3.0,
                 kcut = 1.0, models = [:BPM, :BPMt, :T1, :sSN, :S1, :S2]),
     :beads => (; phantom = "beads", window = 1, absorber = 2.0, BEADS...,
-               models = [:BPM, :T1, :sS, :S]),
+               models = [:BPM, :T1, :sS, :S1, :S2, :S], overrides = FILTERED),
     :beads_mirror => (; phantom = "beads", window = 1, absorber = 2.0, mirror_gap = 0.25,
-                      BEADS..., models = [:BPM, :T1, :S]),
+                      BEADS..., models = [:BPM, :T1, :S1, :S2, :S], overrides = FILTERED),
 );
 
 # ## The cell at normal incidence
@@ -195,11 +197,13 @@ error_table(case_cell30)
 # ## The cluster of beads
 #
 # Seven beads of 1 µm are arranged in two layers, so that the light scattered by one bead
-# reaches the others. With the reference index of the water, the truncations diverge at such
-# a contrast, and the converged solutions use the reference 1.33 + 0.1i. As for the
-# polystyrene bead of notebook 01, the forward models and the converged scalar solution stay
-# far from MSTM on T, and only the converged vectorial solution is accurate. It also gives
-# the reflected field, which the scalar solution misses entirely.
+# reaches the others. The converged solutions use the reference 1.33 + 0.1i, and the
+# truncations the filter kcut = 1 in the reference of the water, as for the polystyrene
+# bead of notebook 01. The forward models and the converged scalar solution stay far from
+# MSTM on T. The second round trip improves markedly on the first, the light scattered from
+# bead to bead being partly captured by the double reflections, but only the converged
+# vectorial solution is accurate. It also gives the reflected field, which the scalar
+# solution and the filtered truncations miss.
 
 case_beads = compute(:beads);
 sample_section(case_beads; projection = true)
@@ -214,11 +218,11 @@ profiles(case_beads; which = :T)
 
 #-
 
-field_maps(case_beads; which = :R, models = [:sS, :S])
+field_maps(case_beads; which = :R, models = [:sS, :S1, :S2, :S])
 
 #-
 
-profiles(case_beads; which = :R, models = [:sS, :S])
+profiles(case_beads; which = :R, models = [:sS, :S1, :S2, :S])
 
 #-
 
@@ -227,8 +231,9 @@ error_table(case_beads)
 # ## The cluster below a mirror
 #
 # The cluster is placed 0.25 µm below the mirror. The forward models in double pass remain
-# far from MSTM, whereas the converged vectorial solution stays as accurate as without the
-# mirror.
+# far from MSTM. The second round trip of the filtered truncations, which adds the bounces
+# between the beads and the mirror, comes much closer than the first, whereas the converged
+# vectorial solution stays as accurate as without the mirror.
 
 case_beads_mirror = compute(:beads_mirror);
 sample_section(case_beads_mirror; projection = true)
@@ -259,8 +264,8 @@ error_table(case_beads_mirror)
 # wrongly. The lipid droplets make the truncations diverge in the reference of the water,
 # unless the plane waves at grazing angles are filtered, which costs the reflected field its
 # accuracy; the converged solution needs no filter. On the cluster of beads, where the light
-# is scattered from bead to bead, only the converged vectorial solution is accurate, on T as
-# on R.
+# is scattered from bead to bead, the filtered truncations improve with the second round
+# trip, but only the converged vectorial solution is accurate, on T as on R.
 
 summary_table([:cell, :cell_mirror, :cell30, :beads, :beads_mirror];
               columns = (:BPM, :BPMt, :T1, :sSN, :S1, :S2, :SN))
