@@ -92,7 +92,7 @@ end
             "interface" => FlatInterface(ScalarMediumModes(u, 1.0),
                                          ScalarMediumModes(u, 1.5 + 0.02im)),
             "mirror" => Mirror(u, 1.2),
-            "BPM" => ScalarWaveBPM(u, 0.5, n_xyz, n0),
+            "BPM" => ScalarWaveBPM(u, 0.5, n_xyz, n0; strang = false),
             "BPM, strang" => ScalarWaveBPM(u, 0.5, n_xyz, n0; strang = true),
             "BPM, stateless" => ScalarWaveBPM(u, 0.5, n_xyz, n0; stateful = false),
             "BPM, kmax" => ScalarWaveBPM(u, 0.5, n_xyz, n0; kmax = 0.8 * k0 * n0),

@@ -103,7 +103,7 @@ function grating_system(λ, model, pol, g)
         u0 = ScalarWaveField(E0, ds, λ, n1)
         normalize_power!(u0, n1)
         bpm = ScalarWaveBPM(u0, ST["h"], repeat(reshape(n, :, 1, 1), 1, 1, g.nz), g.n0;
-                            n0_loc = g.n0, strang = true)
+                            strang = true)
         BidirectionalSystem(ScalarWaveSource(u0, n1), ScalarWaveSource(zero(u0), n3), bpm)
     else
         ε = g.smoothing === :none ? grating_index(g) .^ 2 : grating_permittivity(g)

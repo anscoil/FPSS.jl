@@ -258,7 +258,7 @@ function vectorial_system(ε, ph, W, N, num)
     u0 = VectorialField(cat(T(c) .* E0, O; dims = 3), cat(O, E0; dims = 3), ds,
                         ph.lambda0, m)
     n0 = gauge(ph, num)
-    extra = merge(num.strang ? (; strang = true) : (;), kmax_kw(ph, num),
+    extra = merge((; strang = num.strang), kmax_kw(ph, num),
                   absorber_kw(ph, W, N, num))
     bpm = VectorialBPM(u0, ph.z_out - ph.z_in, T.(ε), n0^2; step = num.step, extra...)
     if is_mirror(ph)
@@ -275,9 +275,9 @@ function scalar_system(n, ph, W, N, num; stateful::Bool)
     u0 = ScalarWaveField(E0, ds, ph.lambda0, ph.n_medium)
     # Real gauge without state (the transfer form cuts the evanescent waves)
     n0 = Complex{T}(stateful ? gauge(ph, num) : ph.n_medium)
-    extra = merge(num.strang && stateful ? (; strang = true) : (;), kmax_kw(ph, num),
+    extra = merge((; strang = num.strang && stateful), kmax_kw(ph, num),
                   absorber_kw(ph, W, N, num; scalar = true))
-    p = ScalarWaveBPM(u0, ph.z_out - ph.z_in, T.(n), n0; n0_loc = n0, stateful, extra...)
+    p = ScalarWaveBPM(u0, ph.z_out - ph.z_in, T.(n), n0; stateful, extra...)
     m = ScalarMediumModes(u0, ph.n_medium)
     if is_mirror(ph)
         BidirectionalSystem(ScalarWaveSource(u0, m), p, Mirror(m))

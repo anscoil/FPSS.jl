@@ -114,8 +114,8 @@ solve(s) = propagate(s, GmresSolver(s); rtol = 1e-13)
 
     @testset "slab: BPM in the medium of the slab (no sheet)" begin
         ε1, ε2, d, nz = 1.0, 2.25, 0.6, 9
-        options = [(;), (; symmetric = true), (; strang = true),
-                   (; step = 3, interaction = true)]
+        options = [(; strang = false), (; symmetric = true, strang = false),
+                   (; strang = true), (; step = 3, interaction = true)]
         for m in (0, 1), pol in (:TE, :TM), opt in options
             u0 = plane_wave(m, ε1, pol)
             ref = airy(ε1, ε2, d, m, pol)

@@ -153,8 +153,8 @@ end
 
 """
     VectorialBPM(u, thickness, eps_xyz, eps_ref; step = 1, interaction = false,
-                 symmetric = false, strang = false, trainable = false, kmax = nothing,
-                 knotch = nothing, absorber = nothing)
+                 symmetric = false, strang = !interaction, trainable = false,
+                 kmax = nothing, knotch = nothing, absorber = nothing)
 
 Bidirectional vectorial split-step propagation through a layer of given thickness.
 `eps_xyz` has shape (Nx, Ny, nz), one slice per z step, with Number (isotropic) or
@@ -163,10 +163,12 @@ reference medium in which the modal propagation is exact. The state stores slice
 evenly from the first to the last, at most `step` slices apart, and interpolates the
 others (step = 1 stores every slice); with `interaction = true`, it stores envelopes,
 free propagation phase removed, so that the interpolation is exact in homogeneous media
-(see Stored slices). With `symmetric = true`, each slice applies L/2, K, L/2 instead of
-K, L (see Stages). With `strang = true`, the layer also starts and ends with a half modal
-step, which makes the scheme of second order in dz (Strang splitting of the whole slice
-sequence, sheets symmetric); it needs one more stored plane and no interaction picture.
+(see Stored slices). With `strang = true`, the default without the interaction picture,
+each slice applies L/2, K, L/2 and the layer starts and ends with a half modal step,
+which makes the scheme of second order in dz (Strang splitting of the whole slice
+sequence); it needs one more stored plane and no interaction picture. With
+`strang = false`, each slice applies K, L, or L/2, K, L/2 with `symmetric = true`, a
+scheme of first order (see Stages).
 With `kmax`, the orders |k⊥| > kmax are removed at every modal step, with
 `knotch = (k1, k2)` the band k1 < |k⊥| < k2 (see order_mask). With
 `absorber = (; alpha, background)`, the scattered field is damped by exp(-alpha·dz) at
@@ -176,7 +178,7 @@ field).
 function VectorialBPM(u::VectorialField, thickness::Real,
                       eps_xyz::AbstractArray{<:Permittivity, 3}, eps_ref::Number;
                       step::Integer = 1, interaction::Bool = false,
-                      symmetric::Bool = false, strang::Bool = false,
+                      symmetric::Bool = false, strang::Bool = !interaction,
                       trainable::Bool = false, kmax::Union{Nothing, Real} = nothing,
                       knotch::Union{Nothing, NTuple{2, Real}} = nothing,
                       absorber = nothing)

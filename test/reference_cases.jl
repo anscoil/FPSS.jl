@@ -46,11 +46,12 @@ function scalar_reference_cases(P, Random)
     alpha = [max(0, abs(xi - REF_N * REF_DS[1] / 2) - 1.0) * 4 for xi in xs, _ in 1:REF_N]
     n0 = nm + 0.02im
     Dict(
-        "bpm" => ref_run(P, system(P.ScalarWaveBPM(u0, d, n, n0))),
+        "bpm" => ref_run(P, system(P.ScalarWaveBPM(u0, d, n, n0; strang = false))),
         "bpm_strang" => ref_run(P, system(P.ScalarWaveBPM(u0, d, n, n0; strang = true))),
         "bpm_stateless" =>
             ref_run(P, system(P.ScalarWaveBPM(u0, d, n, nm; stateful = false))),
-        "bpm_kmax" => ref_run(P, system(P.ScalarWaveBPM(u0, d, n, n0; kmax = 0.9k))),
+        "bpm_kmax" => ref_run(P, system(P.ScalarWaveBPM(u0, d, n, n0; kmax = 0.9k,
+                                                            strang = false))),
         "bpm_absorber" => ref_run(P, system(P.ScalarWaveBPM(u0, d, n, n0; strang = true,
                                                             absorber = (; alpha,
                                                                         background = bg)))),
@@ -59,7 +60,8 @@ function scalar_reference_cases(P, Random)
             P.ScalarWavePropagator(u0, 0.4, 1.0),
             P.ScalarWaveBPM(u0, d, n, n0; strang = true),
             P.ScalarWavePropagator(u0, 0.3, 1.45; stateful = false))),
-        "neumann" => ref_run(P, system(P.ScalarWaveBPM(u0, d, n, n0)); solver = :neumann),
+        "neumann" => ref_run(P, system(P.ScalarWaveBPM(u0, d, n, n0; strang = false));
+                             solver = :neumann),
     )
 end
 
@@ -100,22 +102,25 @@ function vectorial_reference_cases(P, Random)
     alpha = [max(0, abs(xi - REF_N * REF_DS[1] / 2) - 1.0) * 4 for xi in xs, _ in 1:REF_N]
     ε0 = (1.33 + 0.02im)^2
     Dict(
-        "vbpm" => run(P.VectorialBPM(u0, d, ε, ε0)),
-        "vbpm_symmetric" => run(P.VectorialBPM(u0, d, ε, ε0; symmetric = true)),
+        "vbpm" => run(P.VectorialBPM(u0, d, ε, ε0; strang = false)),
+        "vbpm_symmetric" => run(P.VectorialBPM(u0, d, ε, ε0; symmetric = true,
+                                                   strang = false)),
         "vbpm_strang" => run(P.VectorialBPM(u0, d, ε, ε0; strang = true)),
-        "vbpm_step" => run(P.VectorialBPM(u0, d, ε, ε0; step = 3)),
+        "vbpm_step" => run(P.VectorialBPM(u0, d, ε, ε0; step = 3, strang = false)),
         "vbpm_interaction" =>
             run(P.VectorialBPM(u0, d, ε, ε0; step = 3, interaction = true)),
-        "vbpm_kmax" => run(P.VectorialBPM(u0, d, ε, ε0; symmetric = true, kmax = 0.9k)),
+        "vbpm_kmax" => run(P.VectorialBPM(u0, d, ε, ε0; symmetric = true, kmax = 0.9k,
+                                              strang = false)),
         "vbpm_absorber" => run(P.VectorialBPM(u0, d, ε, ε0; strang = true,
                                               absorber = (; alpha, background = bg))),
-        "vbpm_tensor" => run(P.VectorialBPM(u0, d, εt, ε0; symmetric = true)),
+        "vbpm_tensor" => run(P.VectorialBPM(u0, d, εt, ε0; symmetric = true,
+                                                strang = false)),
         "vchain" => ref_vectorial_run(P, P.BidirectionalSystem(
             P.VectorialSource(u0, εm), P.VectorialSource(zero(u0), 2.25),
             P.VectorialPropagator(u0, 0.4, 1.0),
             P.VectorialBPM(u0, d, ε, ε0; strang = true),
             P.VectorialPropagator(u0, 0.3, 2.1; stateful = false))),
-        "vneumann" => run(P.VectorialBPM(u0, d, ε, ε0; symmetric = true);
+        "vneumann" => run(P.VectorialBPM(u0, d, ε, ε0; symmetric = true, strang = false);
                           solver = :neumann),
     )
 end
