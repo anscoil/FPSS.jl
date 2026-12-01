@@ -232,11 +232,12 @@ function stiffness(g)
 end
 
 """
-Largest quasi-static Fresnel reflection between a material and the reference, squared:
-max ((ε - εg)/(ε + εg))², the law of the TM iterations in the gauge (paper).
+Largest factor ρ² = tanh²(ln(ε/εg)) by which a round trip multiplies the slow components
+of the error in a material, the law of the TM iterations in the gauge (paper, appendix on
+the conditioning of the round trip).
 """
-quasi_static_reflection(g) =
-    maximum(e -> ((e - real(g.n0)^2) / (e + real(g.n0)^2))^2, (ST["n1"]^2, ST["n2"]^2))
+slow_component_factor(g) =
+    maximum(e -> tanh(log(e / real(g.n0)^2))^2, (ST["n1"]^2, ST["n2"]^2))
 
 """Root mean square of a vector."""
 rms(a) = sqrt(sum(abs2, a) / length(a))

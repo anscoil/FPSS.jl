@@ -225,8 +225,9 @@ end
 
 """
 (left) GMRES iterations against the real part of the reference index n0, TE and TM;
-(right) the quasi-static reflection ρ² = ((ε − εg)/(ε + εg))² between each material of
-the grating and the reference, εg = Re(n0)², and the largest of the two.
+(right) the factor ρ² = tanh²(ln(ε/εg)) by which a round trip multiplies the slow
+components of the error in each material of the grating, εg = Re(n0)², and the largest
+of the two.
 """
 function gauge_figure(res; itmax)
     fig = Figure(size = (1400, 520))
@@ -244,9 +245,9 @@ function gauge_figure(res; itmax)
           color = :gray40)
     axislegend(ax; position = :ct)
     bx = Axis(fig[1, 2]; xlabel = "Re(n0)", ylabel = "ρ²",
-              title = "quasi-static reflection between a material and the reference")
+              title = "factor of the slow components, per material")
     n = range(1.0, 3.8; length = 300)
-    ρ2(e, n) = ((e - n^2) / (e + n^2))^2
+    ρ2(e, n) = tanh(log(e / n^2))^2
     e1, e2 = ST["n1"]^2, ST["n2"]^2
     lines!(bx, n, ρ2.(e1, n); color = COLORS[3], label = "air (grooves), n = $(ST["n1"])")
     lines!(bx, n, ρ2.(e2, n); color = COLORS[4], label = "lines, n = $(ST["n2"])")

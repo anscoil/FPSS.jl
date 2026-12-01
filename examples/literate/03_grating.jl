@@ -240,15 +240,17 @@ iteration_table(stiff, :TE; itmax = 300)
 # solution does not depend on this choice, but the convergence of the solver does.
 #
 # The reason is the following. The error components that vary slowly along z are the
-# slowest to die out. On such a component, each pass acts quasi-statically, and each
-# material of the layer behaves, for the plane waves of the reference, like an interface
-# with the reference. A round trip then multiplies the component by about ρ², where
+# slowest to die out. The high orders of p polarization (TM here) decay at the same rate
+# in every medium, and the medium changes only their admittance, in proportion to ε. On
+# such a component, each pass responds as in a homogeneous material: it turns an error
+# on the backward amplitudes into an error on the forward ones, or the reverse, in the
+# ratio
 #
-#     ρ = (ε − εg)/(ε + εg)
+#     ρ = (ε² − εg²)/(ε² + εg²) = tanh(ln(ε/εg))
 #
-# is the reflection coefficient of a p-polarized wave of large kx at the interface
-# between the material ε and the reference εg (the quasi-static limit of the Fresnel
-# coefficient). The closer ρ² comes to one, the slower the convergence.
+# between the material ε and the reference εg (derived in the appendix of the paper on
+# the conditioning of the round trip). A round trip then multiplies the component by
+# about ρ², and the closer ρ² comes to one, the slower the convergence.
 #
 # The right panel plots ρ² for the air of the grooves and for the lines against Re(n0).
 # A reference close to one material is far from the other, and the larger of the two
@@ -281,8 +283,8 @@ gauge_figure(gauge; itmax = 300)
 # reference index is near √(n1·n2) and grows on both sides. With the reference equal to the
 # air or to the lines, GMRES does not converge. The iterations thus follow the larger of the
 # two values of ρ², but not in proportion to it: in the grating, the slowest eigenvalue of
-# the round trip comes much closer to one than ρ² predicts. We attribute this to the
-# singular fields at the walls, without having analyzed it further.
+# the round trip comes closer to one than ρ² predicts for a single material. We attribute
+# this to the singular fields at the walls, without having analyzed it further.
 
 # ### A grazing order in a real reference
 #
