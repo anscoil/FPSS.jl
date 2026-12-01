@@ -50,7 +50,7 @@
 #
 # **Model.** FPSS is used in its vectorial form with the converged fixed point (vFPSS-S),
 # solved by GMRES with deflated restarting, in single precision with a relative tolerance of
-# 10⁻⁴. The pixels crossed by a wall take Kottke's effective permittivity tensor, which
+# 10⁻⁴. The pixels crossed by a wall take the smoothed permittivity tensor, which
 # averages ε along the wall and 1/ε across it, with the curvature correction of the paper.
 # The number of slices follows from the stiffness condition of the paper, and the reference
 # index n0 = 1.5 + 0.01i keeps every diffraction order of the cell away from grazing
@@ -94,7 +94,7 @@ println("$(Threads.nthreads()) Julia threads, $CORES cores per code, FPSS on ",
 # The figure draws the two pillars at θ = 0 on a fine grid, for illustration: their
 # cross-sections on the left, the scalloped one at its narrowest, and vertical sections
 # through their center on the right. The computations below use pixels of 7.5 to 30 nm, so
-# that a scallop spans only a few pixels; Kottke's smoothing is what lets such a grid
+# that a scallop spans only a few pixels; subpixel smoothing is what lets such a grid
 # represent the curved wall.
 
 straight, scalloped = pillar(:straight), pillar(:scalloped)
@@ -154,8 +154,8 @@ run_table([("vFPSS-S, 19 angles", num_rot, rotation)])
 
 # ## Convergence with the pixel
 #
-# How fast does vFPSS-S converge as the pixels shrink, and does it need Kottke's smoothing?
-# The straight pillar is solved on grids of 20 to 80 pixels per side, with Kottke's
+# How fast does vFPSS-S converge as the pixels shrink, and does it need subpixel smoothing?
+# The straight pillar is solved on grids of 20 to 80 pixels per side, with subpixel
 # smoothing and with a plain staircase, which gives each pixel the material at its center.
 # The errors are measured at θ = 0 and 45°, where the reference is known; the angle 22.5° is
 # also solved, only so that the timing runs below keep all the cores busy. FMMAX with 401
@@ -165,7 +165,7 @@ const ANGLES = [0.0, 45.0]                  # angles of the references
 const TIMING_ANGLES = [0.0, 22.5, 45.0]     # 3 angles × 2 polarizations: 6 solves
 const REF = [1, 3]                          # ANGLES in TIMING_ANGLES
 const RTOL_CONVERGENCE = 1e-4
-const GRIDS = vcat([(Nx, :kottke) for Nx in (20, 30, 40, 60, 80)],
+const GRIDS = vcat([(Nx, :subpixel) for Nx in (20, 30, 40, 60, 80)],
                    [(Nx, :staircase) for Nx in (20, 30, 40, 60)])
 fmmax_runs = Dict(n => fmmax_pillar(straight, TIMING_ANGLES, n) for n in (400, 800));
 
@@ -187,7 +187,7 @@ fmmax_error(n, j) = ref_error(jones(fmmax_runs[n]), j)
 fmmax_errors = Dict(n => max(fmmax_error(n, 1), fmmax_error(n, 2)) for n in (400, 800))
 convergence_figure(rows, fmmax_errors, unc_straight)
 
-# With Kottke's smoothing, vFPSS-S converges quickly as the pixels shrink, and comes close
+# With subpixel smoothing, vFPSS-S converges quickly as the pixels shrink, and comes close
 # to the uncertainty of the reference on the finest grid. At 45° the convergence is
 # regular. At θ = 0 it is not: the error hardly improves from 40 to 60 pixels, then drops
 # again at 80. This comes from the grid rather than from the method. At θ = 0, the walls at
@@ -202,7 +202,7 @@ convergence_figure(rows, fmmax_errors, unc_straight)
 # jumps from one grid to the next as whole pixels enter or leave the pillar. In the runs of
 # the paper, with the pillar moved by a fraction of a pixel so that no wall falls exactly on
 # a pixel center, it does converge on finer grids, but erratically, and it needs many more
-# pixels than Kottke's smoothing for the same accuracy. Near the wall, a staircase cannot
+# pixels than subpixel smoothing for the same accuracy. Near the wall, a staircase cannot
 # represent the field normal to it, which is singular at this contrast; the effective
 # permittivity of the cut pixels is what makes grids of a few tens of pixels accurate.
 
@@ -220,7 +220,8 @@ cost_figure(vcat([(; code = "FMMAX", angle = ANGLES[j],
                   for n in (400, 800) for j in 1:2],
                  [(; code = "vFPSS-S", label = "$(c.Nx) px", angle = ANGLES[j],
                    time = per_angle(c.res.wall), error = ref_error(c.res.T, j))
-                  for c in filter(c -> c.smoothing === :kottke, convergence) for j in 1:2]),
+                  for c in filter(c -> c.smoothing === :subpixel, convergence)
+                  for j in 1:2]),
             unc_straight; title = "straight pillar", legend = :rt)
 
 # ## The scalloped pillar
@@ -323,7 +324,7 @@ rotation_figure(scallop_rotation, ref_scallop;
 # method can handle. It is first checked here against the reference of the straight pillar,
 # with pixels from 20 down to 7.5 nm. FDTDX has its own subpixel smoothing, which gives each
 # voxel a single fill fraction for all the components of the field; the script of the paper
-# instead writes Kottke's tensor into FDTDX at the position of each component on the Yee
+# instead writes the smoothed tensor into FDTDX at the position of each component on the Yee
 # grid. The runs at 10 and 7.5 nm are long, even on a GPU. Their
 # results are stored in `pillars/straight_fdtdx_*.toml` and read back, unless a file is
 # missing or COMPUTE_FDTDX_FINE is set to true.
@@ -340,23 +341,24 @@ if RUN_FDTDX
         push!(fdtdx_runs, (Nx, eps) => f)
     end
     pixel(Nx) = 1e3 * straight.a / Nx
-    fdtdx_name(eps) = eps == "custom" ? "FDTDX, Kottke at the Yee positions" :
+    fdtdx_name(eps) = eps == "custom" ? "FDTDX, smoothed tensor at the Yee positions" :
                       "FDTDX, its own smoothing"
     fdtdx_points = vcat([(; code = fdtdx_name(eps), pixel = pixel(Nx), angle = θ,
                           error = angle_error(jones(f), T_paper, k))
                          for ((Nx, eps), f) in fdtdx_runs for (k, θ) in enumerate(ANGLES)],
                         [(; code = "vFPSS-S", pixel = pixel(c.Nx), angle = ANGLES[j],
                           error = ref_error(c.res.T, j))
-                         for c in filter(c -> c.smoothing === :kottke, convergence)
+                         for c in filter(c -> c.smoothing === :subpixel, convergence)
                          for j in 1:2])
     fdtdx_figure(fdtdx_points, unc_straight)
 end
 
-# With Kottke's tensor, FDTDX converges toward the reference as vFPSS-S does, and at the
+# With the smoothed tensor, FDTDX converges toward the reference as vFPSS-S does, and at the
 # same pixel the two codes reach similar accuracies, as the table below shows. The built-in
 # smoothing of FDTDX is less accurate at 45°, and irregular at θ = 0, where the walls
-# parallel to the grid produce the same alignment effect as for vFPSS-S. FDTDX with Kottke's
-# tensor is therefore a sound reference for the supercells, at pixels of 20 nm or less.
+# parallel to the grid produce the same alignment effect as for vFPSS-S. FDTDX with the
+# smoothed tensor is therefore a sound reference for the supercells, at pixels of 20 nm or
+# less.
 
 if RUN_FDTDX
     @printf("%-28s %14s %14s %10s\n", "", "error, θ = 0", "error, θ = 45°",
@@ -371,10 +373,10 @@ end
 # ## Summary
 #
 # On both unit cells, vFPSS-S converges toward the references as the pixels shrink, provided
-# that the cut pixels take Kottke's effective permittivity. A staircase is much less
+# that the cut pixels take the smoothed permittivity. A staircase is much less
 # accurate on the same grids, and erratic. Which code is faster depends on the structure. On
 # the straight pillar, a single layer for FMMAX, FMMAX reaches a given accuracy faster. On
 # the scalloped pillar, FMMAX converges slowly with the number of layers of its staircase,
 # whereas vFPSS-S follows the continuous profile at a cost that does not depend on it, and
-# becomes several times faster. FDTDX with Kottke's tensor converges toward the same
+# becomes several times faster. FDTDX with the smoothed tensor converges toward the same
 # reference, which validates it for the supercells of notebook 05.

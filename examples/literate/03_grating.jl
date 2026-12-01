@@ -329,7 +329,7 @@ end
 #   that the walls move by whole pixels;
 # - the isotropic subpixel smoothing gives each pixel the arithmetic mean ⟨ε⟩ of the
 #   permittivity over its area;
-# - Kottke's anisotropic subpixel smoothing gives each pixel the effective permittivity
+# - the anisotropic subpixel smoothing gives each pixel the effective permittivity
 #   tensor of a laminate of the two materials parallel to the wall: the arithmetic mean
 #   ⟨ε⟩ for the field components along the wall (Ey and Ez here), and the harmonic mean
 #   ⟨1/ε⟩⁻¹ for the component normal to it (Ex). These are the effective permittivities of
@@ -338,7 +338,7 @@ end
 #
 # Only the TM polarization is computed. In TE, the field is along the walls, and both
 # smoothings give it the same permittivity ⟨ε⟩. The left panel shows the permittivity of
-# the pixels over one period with 24 pixels; for Kottke's tensor it shows the component
+# the pixels over one period with 24 pixels; for the smoothed tensor it shows the component
 # εxx, the others being equal to ⟨ε⟩.
 
 const NX_CUT = [24, 44, 84]
@@ -350,7 +350,7 @@ smooth_table = smoothing_table(ref80, cut, conv);
 
 # The staircase converges only to first order, and is much less accurate than with the
 # walls on pixel edges. The isotropic smoothing is worse still, because the arithmetic mean
-# is the wrong effective permittivity for the field normal to a wall. Kottke's tensor
+# is the wrong effective permittivity for the field normal to a wall. The smoothed tensor
 # restores both the accuracy and the order found with the walls on pixel edges.
 
 smoothing_figure(smooth_table, grid(; Nx = 24, shift = 0.3))
@@ -370,4 +370,4 @@ smoothing_figure(smooth_table, grid(; Nx = 24, shift = 0.3))
 # at little cost.
 #
 # When the walls cut pixels, the TM polarization needs the anisotropic effective
-# permittivity of Kottke's smoothing; the isotropic mean is worse than the staircase.
+# permittivity of the anisotropic smoothing; the isotropic mean is worse than the staircase.

@@ -19,7 +19,7 @@
 #
 # **Reference.** No modal method handles 100 scalloped pillars, and the comparison is
 # made with FDTDX, a finite-difference time-domain solver, which notebook 04 validated on
-# the unit cells, with Kottke's tensor written at the positions of the Yee grid. Neither
+# the unit cells, with the smoothed tensor written at the positions of the Yee grid. Neither
 # code is exact here: both have the discretization error of a grid of 20 nm. What they
 # should share is the physics of the supercell.
 #

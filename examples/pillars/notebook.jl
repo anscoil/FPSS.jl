@@ -262,7 +262,7 @@ end
 
 """
 Error of FPSS against the reference of the paper as a function of the pixels per cell,
-with Kottke's smoothing (θ = 0 and θ = 45° shown separately, since they do not converge
+with subpixel smoothing (θ = 0 and θ = 45° shown separately, since they do not converge
 alike, see the text) and with the staircase (the larger of the two angles, erratic at
 both); horizontal lines: errors of FMMAX with the term counts of
 `fmmax_errors` (the larger of the two angles); gray band: estimated error of the
@@ -275,12 +275,12 @@ function convergence_figure(rows, fmmax_errors, uncertainty)
               title = "straight pillar, θ = 0 and 45°")
     band!(ax, [15.0, 100.0], [1e-5, 1e-5], [uncertainty, uncertainty]; color = (:gray, 0.2),
           label = "error of the reference itself")
-    kottke = sort(filter(r -> r.smoothing === :kottke, rows); by = r -> r.Nx)
-    scatterlines!(ax, Float64[r.Nx for r in kottke], Float64[r.error0 for r in kottke];
-                  color = COLORS[1], markersize = 12, label = "vFPSS-S, Kottke, θ = 0")
-    scatterlines!(ax, Float64[r.Nx for r in kottke], Float64[r.error45 for r in kottke];
+    subpixel = sort(filter(r -> r.smoothing === :subpixel, rows); by = r -> r.Nx)
+    scatterlines!(ax, Float64[r.Nx for r in subpixel], Float64[r.error0 for r in subpixel];
+                  color = COLORS[1], markersize = 12, label = "vFPSS-S, subpixel, θ = 0")
+    scatterlines!(ax, Float64[r.Nx for r in subpixel], Float64[r.error45 for r in subpixel];
                   color = COLORS[1], markersize = 12, marker = :utriangle,
-                  linestyle = :dash, label = "vFPSS-S, Kottke, θ = 45°")
+                  linestyle = :dash, label = "vFPSS-S, subpixel, θ = 45°")
     staircase = sort(filter(r -> r.smoothing === :staircase, rows); by = r -> r.Nx)
     scatterlines!(ax, Float64[r.Nx for r in staircase],
                   Float64[max(r.error0, r.error45) for r in staircase];
@@ -339,7 +339,7 @@ plain_ticks(v) = (v, [isinteger(x) ? string(Int(x)) : string(x) for x in v])
 
 """
 Validation of FDTDX on the straight pillar: error against the pixel size for FDTDX
-(Kottke's tensor at the Yee positions, and its own smoothing) and for FPSS, one color
+(the smoothed tensor at the Yee positions, and its own smoothing) and for FPSS, one color
 per code, a solid line for θ = 0 and a dashed one for θ = 45°.
 """
 function fdtdx_figure(points, uncertainty)

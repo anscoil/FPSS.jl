@@ -81,16 +81,16 @@ shrink(p, z) = isnothing(p.scallop) ? 0.0 : 2scallop_indent(z, p.scallop)
 # ## Numerics
 
 """
-    pillar_numerics(p; Nx, nz = from the stiffness condition, smoothing = :kottke,
+    pillar_numerics(p; Nx, nz = from the stiffness condition, smoothing = :subpixel,
                     T = Float32, rtol = 1e-4, memory = 80, deflation = 40, itmax = 1000)
 
 Numerics of a run: Nx × Nx pixels, nz slices over the height (by default the smallest
 count for which the stiffness value of the paper is at most 0.6), smoothing of the cut
-pixels (:kottke, the anisotropic effective permittivity with the curvature correction;
+pixels (:subpixel, the anisotropic effective permittivity with the curvature correction;
 :staircase, the material at the pixel center), precision, tolerance and memory of
 GMRES-DR. The reference index and the storage step come from pillars.toml.
 """
-function pillar_numerics(p; Nx, nz = nothing, smoothing = :kottke, T = Float32,
+function pillar_numerics(p; Nx, nz = nothing, smoothing = :subpixel, T = Float32,
                          rtol = 1e-4, memory = 80, deflation = 40, itmax = 1000)
     n = PILLARS["numerics"]
     n0 = complex(n["n0"]...)
@@ -114,7 +114,7 @@ end
     pillar_section(p, num, θ, δ)
 
 Permittivity of the Nx × Nx pixels of a cross-section of the pillar, rotated by θ, both
-diameters shrunk by δ: Kottke's effective tensor (num.smoothing = :kottke) or the
+diameters shrunk by δ: the smoothed tensor (num.smoothing = :subpixel) or the
 staircase (:staircase), painted with the elliptic posts of shapes.jl (ZDecEpsilon).
 """
 function pillar_section(p, num, θ, δ)
@@ -122,7 +122,7 @@ function pillar_section(p, num, θ, δ)
     xs = range(dx / 2; step = dx, length = num.Nx)
     shape = elliptic_posts([p.a / 2 p.a / 2 p.Dx p.Dy 0.0], (p.a, p.a), (dx, dx);
                            shrink = δ, rotation = θ)
-    method = num.smoothing === :kottke ? PlanarFill(curvature = true) : Supersample(1)
+    method = num.smoothing === :subpixel ? PlanarFill(curvature = true) : Supersample(1)
     sm = paint!(SmoothingMap(p.n_air^2, (num.Nx, num.Nx)), shape, p.n_post^2, (xs, xs);
                 method)
     smoothed_permittivity(sm)

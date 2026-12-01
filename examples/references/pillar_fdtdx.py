@@ -6,7 +6,7 @@ substrate. A GPU is strongly recommended.
 
 Parameters (run_reference): structure (as pillar_fmmax.py), scallop (null, or depth,
 period, offset: exact continuous profile), thetas_deg, Nx (pixels per side of the cell),
-eps ("custom": the Kottke tensor computed at the Yee positions, symmetrized; "fdtdx":
+eps ("custom": the smoothed tensor computed at the Yee positions, symmetrized; "fdtdx":
 the smoothing of FDTDX), dft_tol (stop when the DFT of the zero orders changes by less
 than this over one period), max_time_periods (largest simulated time, in periods),
 dtype ("float32" or "float64"), device ("gpu" or "cpu").

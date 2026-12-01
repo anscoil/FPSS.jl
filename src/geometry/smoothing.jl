@@ -1,7 +1,8 @@
-# Subpixel smoothing of the permittivity (Farjadpour et al., Opt. Lett. 31, 2006; Kottke
-# et al., Phys. Rev. E 77, 2008). In a pixel crossed by a wall between two media, the
-# field is continuous along the wall and the displacement across it: the pixel takes the
-# mean ⟨ε⟩ along the wall and the harmonic mean ⟨1/ε⟩⁻¹ across it,
+# Subpixel smoothing of the permittivity between isotropic media (Farjadpour et al., Opt.
+# Lett. 31, 2006; Kottke et al., Phys. Rev. E 77, 2008, extend it to anisotropic media).
+# In a pixel crossed by a wall between two media, the field is continuous along the wall
+# and the displacement across it: the pixel takes the mean ⟨ε⟩ along the wall and the
+# harmonic mean ⟨1/ε⟩⁻¹ across it,
 #     ε = εt·I + (εn - εt)·n nᵀ,   εt = ⟨ε⟩,   εn = ⟨1/ε⟩⁻¹,
 # with n the normal of the wall and the means weighted by the filling fraction f. Away
 # from the walls (f = 0 or 1), ε is the permittivity of the medium. The xz and yz terms
@@ -144,21 +145,21 @@ function paint!(sm::SmoothingMap{T, N}, shape, ε::Number, axes::NTuple{N, Abstr
 end
 
 """
-    kottke_tensor(εt, inv_εn, n)
-    kottke_tensor(f, ε_in, ε_out, n)
+    smoothed_tensor(εt, inv_εn, n)
+    smoothed_tensor(f, ε_in, ε_out, n)
 
 Smoothed tensor εt·I + (εn - εt)·n nᵀ of a pixel, without its xz and yz terms, from the
 mean εt, the harmonic mean 1/inv_εn and the normal n (zero: isotropic); or from the
 filling fraction f of the medium ε_in in the medium ε_out.
 """
-function kottke_tensor(εt, inv_εn, n)
+function smoothed_tensor(εt, inv_εn, n)
     Δ = iszero(n) ? zero(εt) : inv(inv_εn) - εt
     ZDecEpsilon(εt + Δ * n[1]^2, Δ * n[1] * n[2], Δ * n[1] * n[2], εt + Δ * n[2]^2,
                 εt + Δ * n[3]^2)
 end
 
-function kottke_tensor(f, ε_in, ε_out, n)
-    kottke_tensor((1 - f) * ε_out + f * ε_in, (1 - f) / ε_out + f / ε_in, normal3(n))
+function smoothed_tensor(f, ε_in, ε_out, n)
+    smoothed_tensor((1 - f) * ε_out + f * ε_in, (1 - f) / ε_out + f / ε_in, normal3(n))
 end
 
 """
@@ -169,5 +170,5 @@ The painted permittivity: the tensors of the pixels (ZDecEpsilon), or ⟨ε⟩ w
 """
 function smoothed_permittivity(sm::SmoothingMap; anisotropic::Bool = true)
     anisotropic || return copy(sm.mean)
-    kottke_tensor.(sm.mean, sm.inv_mean, sm.normal)
+    smoothed_tensor.(sm.mean, sm.inv_mean, sm.normal)
 end

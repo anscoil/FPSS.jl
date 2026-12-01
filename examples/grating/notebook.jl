@@ -277,7 +277,7 @@ function smoothing_figure(table, g_demo)
             step = :center, color = COLORS[3], label = "⟨ε⟩ (isotropic)")
     k = grating_permittivity(merge(g_demo, (; smoothing = :aniso)))
     stairs!(ax, x, [e.xx for e in k]; step = :center, color = COLORS[4], linewidth = 3,
-            label = "Kottke, εxx = ⟨1/ε⟩⁻¹")
+            label = "smoothed, εxx = ⟨1/ε⟩⁻¹")
     axislegend(ax; position = :rc)
     bx = Axis(fig[1, 2]; xlabel = "pixels per period", ylabel = "RMS error of R (TM)",
               xscale = log10, yscale = log10, title = "TM")
@@ -285,7 +285,7 @@ function smoothing_figure(table, g_demo)
                   linestyle = :dash, markersize = 10, label = "walls on pixel edges")
     for (mode, label, c) in ((:none, "cut walls, staircase", :black),
                              (:iso, "cut walls, ⟨ε⟩", COLORS[3]),
-                             (:aniso, "cut walls, Kottke", COLORS[4]))
+                             (:aniso, "cut walls, smoothed", COLORS[4]))
         scatterlines!(bx, table.cut.Nx, table.cut.rms[mode]; color = c, markersize = 12,
                       label)
     end
@@ -382,7 +382,7 @@ function smoothing_table(ref, cut, aligned_res)
     Nx_al = filter(<(maximum(Nx_cut)), sort(unique(r.g.Nx for r in aligned_res)))
     rms_al = [err(select(filter(r -> r.g.Nx == Nx, aligned_res), :vectorial, :TM))
               for Nx in Nx_al]
-    @printf("%8s %12s %12s %12s\n", "pixels", "staircase", "⟨ε⟩", "Kottke")
+    @printf("%8s %12s %12s %12s\n", "pixels", "staircase", "⟨ε⟩", "smoothed")
     for (k, Nx) in enumerate(Nx_cut)
         @printf("%8d %12.1e %12.1e %12.1e\n", Nx, rms_cut[:none][k], rms_cut[:iso][k],
                 rms_cut[:aniso][k])

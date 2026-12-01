@@ -86,7 +86,7 @@ xs = range(-a / 2 + ds[1] / 2; step = ds[1], length = Nx)       # pixel centers
 # The permittivity is painted into a [`SmoothingMap`](@ref). A shape is a function of a
 # point that returns the signed distance to its wall (negative inside), the outward
 # normal of the nearest wall and its curvature. The pixels crossed by the wall take the
-# anisotropic smoothing of Kottke et al., a [`ZDecEpsilon`](@ref) tensor.
+# anisotropic smoothing of Farjadpour et al., a [`ZDecEpsilon`](@ref) tensor.
 
 function disk(p)
     ρ = hypot(p...)

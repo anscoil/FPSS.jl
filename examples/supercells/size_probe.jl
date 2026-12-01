@@ -98,7 +98,7 @@ to the step.
 fpss_gpu_GiB(m; step, memory) =
     (m / 10)^2 * (1.56 + 1.04 * 5 / step + memory * 0.0634 * 5 / step)
 
-"""Host memory (GiB) of the permittivity of the slices: Kottke's tensors, 5 Float64 per
+"""Host memory (GiB) of the permittivity of the slices: smoothed tensors, 5 Float64 per
 pixel and slice, twice for the copies made while building the systems."""
 fpss_host_GiB(m, num) = 2 * (m * num.Nx)^2 * num.nz * 40 / 2^30
 

@@ -59,15 +59,15 @@ end
 
     @testset "tensor of a wall" begin
         ε_in, ε_out, f = 4.0, 1.0, 0.3
-        e = kottke_tensor(f, ε_in, ε_out, (1.0, 0.0))
+        e = smoothed_tensor(f, ε_in, ε_out, (1.0, 0.0))
         εt, εn = (1 - f) * ε_out + f * ε_in, 1 / ((1 - f) / ε_out + f / ε_in)
         @test e.xx ≈ εn && e.yy ≈ εt && e.zz ≈ εt && iszero(e.xy)
         θ = 0.7
         n = (cos(θ), sin(θ))
-        M = tensor_matrix(kottke_tensor(f, ε_in, ε_out, n))
+        M = tensor_matrix(smoothed_tensor(f, ε_in, ε_out, n))
         @test M * [n..., 0] ≈ εn .* [n..., 0]
         @test M * [-n[2], n[1], 0] ≈ εt .* [-n[2], n[1], 0]
-        e = kottke_tensor(1.0, ε_in, ε_out, n)
+        e = smoothed_tensor(1.0, ε_in, ε_out, n)
         @test tensor_matrix(e) ≈ ε_in * Matrix(I, 3, 3)
     end
 

@@ -36,7 +36,7 @@ in_paper_window(λ) = λ <= GRATING["scan"]["lam_max"] + 1e-9
 Numerics of a run: pixels per period Nx, slices nz, reference index n0 (the gauge, close
 to √(n1·n2) by default), shift of the grating in pixels (its walls cut pixels unless the
 groove starts and ends on pixel edges), treatment of the cut pixels (:none, the material
-at the pixel center; :iso, ⟨ε⟩; :aniso, Kottke's tensor), tolerance and largest number
+at the pixel center; :iso, ⟨ε⟩; :aniso, the smoothed tensor), tolerance and largest number
 of iterations of GMRES. nz = 3Nx/2 keeps the stiffness condition of the paper near 0.33.
 """
 function grid(; Nx = 80, nz = 3Nx ÷ 2, n0 = 1.9494 + 0.05im, shift = 0.0,
@@ -56,7 +56,7 @@ pixel(g) = ST["period"] / g.Nx
 Permittivity of the Nx pixels of one period, the groove starting at g.shift pixels:
 - smoothing = :none: the material at the pixel center (staircase), as numbers;
 - :iso: ⟨ε⟩ of the pixel;
-- :aniso: Kottke's tensor, ⟨1/ε⟩⁻¹ across the walls (along x), ⟨ε⟩ along them
+- :aniso: the smoothed tensor, ⟨1/ε⟩⁻¹ across the walls (along x), ⟨ε⟩ along them
   (ZDecEpsilon).
 The smoothed maps come from paint! with the grooves of shapes.jl. The scalar model takes
 ⟨ε⟩ in both smoothed cases (the field is along the walls in TE).

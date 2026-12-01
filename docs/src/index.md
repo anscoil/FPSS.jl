@@ -19,7 +19,7 @@ equations in the slices.
 - **Splitting.** The permittivity is split around a homogeneous reference medium, the
   gauge, in which the propagation is exact and diagonal in Fourier space, and the local
   corrections are applied slice by slice. The pixels crossed by a wall take the
-  anisotropic smoothing of Kottke et al.
+  anisotropic smoothing of Farjadpour et al.
 - **Fixed point.** The amplitudes travelling against each pass are stored along the
   domain, and they are the unknowns of the fixed point of a round trip, each pass
   propagating every component in the direction in which it decays. The fixed point is

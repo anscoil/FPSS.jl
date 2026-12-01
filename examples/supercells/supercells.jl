@@ -97,7 +97,7 @@ function supercell_numerics(; Nx_cell = 30, im = SUPERCELLS["fpss"]["im_n0"],
     isnothing(row) && throw(ArgumentError("no slices for $Nx_cell pixels per cell"))
     _, nz, step = f["nz_step"][row]
     (; Nx = Nx_cell, nz, step, n0 = complex(f["re_n0"], im), rtol, memory, deflation,
-     storage, T, itmax, smoothing = :kottke)
+     storage, T, itmax, smoothing = :subpixel)
 end
 
 """Settings of the unit cells: those of the supercells, with GMRES-DR(40, 20) in single
@@ -117,7 +117,7 @@ end
     supercell_eps(p, num, m, θs)
 
 Permittivity of the slices of an m × m supercell of the pillar p, the pillar of copy k
-turned by θs[k]: Kottke's effective tensor, the cross-section at mid-height of each slice
+turned by θs[k]: the smoothed tensor, the cross-section at mid-height of each slice
 (sections of equal shrinkage computed once), (m·Nx) × (m·Nx) × nz.
 """
 function supercell_eps(p, num, m, θs)

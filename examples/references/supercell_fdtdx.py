@@ -1,7 +1,7 @@
 """FDTDX on the supercells of scalloped pillars (examples/supercells) and on their unit
 cells: m × m copies of the cell of the pillar, copy k = j·m + i (0-based, x fastest)
 turned by copy_angles_deg[k], at normal incidence from the substrate, with the code of
-the paper (pillars_fdtdx.py) and Kottke's tensor at the Yee positions (symmetrized).
+the paper (pillars_fdtdx.py) and the smoothed tensor at the Yee positions (symmetrized).
 Port of supercell_fdtdx.py of the paper. One FDTD run per input polarization (and per
 angle of thetas_deg, the rotation of the whole supercell: the unit cells at the angle set
 are m = 1 at several angles), normalized by a run in the bare substrate. GPU.
