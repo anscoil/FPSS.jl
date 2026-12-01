@@ -34,7 +34,12 @@ function drop_html_images!(path)
         end
         delete!(data, "text/html")
     end
-    open(io -> write(io, JSON.json(nb)), path, "w")
+    # Indented as Jupyter writes notebooks (one space), so that a notebook rewritten here or
+    # saved from Jupyter has the same format and git shows readable diffs
+    open(path, "w") do io
+        JSON.print(io, nb, 1)
+        println(io)
+    end
 end
 
 const OPTIONS = ("--execute", "--gpu")
