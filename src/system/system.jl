@@ -5,8 +5,8 @@
     BidirectionalSystem(s_in, s_out, components...)
     BidirectionalSystem(s_in, components...)
 
-Optical system of the components between the source s_in, at the input (left), and the
-source s_out, at the output (right). Without s_out, a source of field zero in the
+Optical system of the components between the source `s_in`, at the input (left), and the
+source `s_out`, at the output (right). Without `s_out`, a source of field zero in the
 reference medium on the right of the last component. Between every two neighbors, the
 system inserts the [`FlatInterface`](@ref) between their reference media. Its fixed
 point, the amplitudes held in the states of the components, is solved by
