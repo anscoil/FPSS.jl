@@ -1,0 +1,29 @@
+{
+  "title": "FPSS.jl: a fixed-point split-step forward model for optical diffraction tomography and nanophotonics",
+  "description": "<p>FPSS.jl implements the fixed-point split-step (FPSS) forward model, a full-wave vectorial beam propagation method for optical diffraction tomography and nanophotonics. It solves the bidirectional, vectorial wave equation by fixed-point iteration over a stable forward&ndash;backward split-step scheme, with Krylov-accelerated variants (GMRES-DR, BiCGSTAB, IDR(s)).</p><p>This release is the version used in the accompanying paper, &ldquo;From the beam propagation method to full-wave vectorial solutions: a fixed-point split-step forward model for optical diffraction tomography and nanophotonics.&rdquo;</p>",
+  "creators": [
+    {
+      "name": "Barré, Nicolas",
+      "orcid": "0000-0002-4460-4151"
+    }
+  ],
+  "license": "MIT",
+  "upload_type": "software",
+  "access_right": "open",
+  "keywords": [
+    "optics",
+    "electromagnetics",
+    "beam propagation method",
+    "optical diffraction tomography",
+    "nanophotonics",
+    "computational photonics",
+    "Julia"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/anscoil/FPSS.jl",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}

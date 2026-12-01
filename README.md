@@ -51,7 +51,7 @@ abs2(r.Ex[1]) - airy                                 # agrees, to machine precis
 ```
 
 The [documentation](https://anscoil.github.io/FPSS.jl) gives a
-[getting started](https://anscoil.github.io/FPSS.jl/dev/getting_started/), the
+[getting started](https://anscoil.github.io/FPSS.jl/stable/getting_started/), the
 reference of the API, and the tutorials, which are the notebooks of the paper with their
 results:
 
