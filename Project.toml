@@ -1,7 +1,7 @@
 name = "FPSS"
 uuid = "ef50377b-012f-4835-919e-b197f3479f03"
 authors = ["Nicolas Barré"]
-version = "0.1.0"
+version = "0.1.1"
 
 [deps]
 AbstractFFTs = "621f4979-c628-5d54-868e-fcf4e3e8185c"
