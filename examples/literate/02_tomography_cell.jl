@@ -70,14 +70,17 @@ set_theme!(fontsize = 15, Axis = (; titlefont = :regular));
 # The windows (W, N) come from `tomography/phantoms.toml`. The absorbing bands are 3 µm
 # wide for the cell and 2 µm for the beads, and the slices are 20 nm thick (40 nm at
 # 30°). For the cell, the truncations use the filter kcut = 1 in the reference of the
-# water, and the converged solution has its own settings (`overrides`): the reference
-# 1.33 + 0.02i, no filter, one stored plane every two slices, and BiCGStab. For the beads,
+# water, and the converged solutions have their own settings (`overrides`): the reference
+# 1.33 + 0.02i, no filter, one stored plane every two slices, and BiCGStab. At 30°, they
+# keep slices of 20 nm, since the splitting error of the complex reference grows with the
+# slice thickness, and store one plane every four slices. For the beads,
 # the slices are 10 nm thick and the converged solutions use the reference 1.33 + 0.1i,
 # while the truncations use the filter kcut = 1 in the reference of the water, as for the
 # bead of notebook 01.
 
 const CELL_S = (; n0_re = 1.33, gauge_im = 0.02, kcut = 0.0, step = 2,
                 solver = "bicgstab", itmax = 1500)
+const CELL30_S = (; CELL_S..., dz = 0.02, step = 4)   # same stored planes as dz = 0.04
 const BEADS = (; n0_re = 1.33, gauge_im = 0.1, dz = 0.01, step = 2, solver = "bicgstab",
                itmax = 1500)
 const FILTERED = Dict(:S1 => (; kcut = 1.0), :S2 => (; kcut = 1.0))   # truncations
@@ -88,7 +91,8 @@ const CASES = Dict(
                      mirror_gap = 0.25, models = [:BPM, :T1, :S1, :S2, :S],
                      overrides = Dict(:S => CELL_S)),
     :cell30 => (; phantom = "cell", window = 4, tilt_deg = 30, dz = 0.04, absorber = 3.0,
-                kcut = 1.0, models = [:BPM, :BPMt, :T1, :sSN, :S1, :S2]),
+                kcut = 1.0, models = [:BPM, :BPMt, :T1, :sS, :S1, :S2, :S],
+                overrides = Dict(:S => CELL30_S, :sS => CELL30_S)),
     :beads => (; phantom = "beads", window = 1, absorber = 2.0, BEADS...,
                models = [:BPM, :T1, :sS, :S1, :S2, :S], overrides = FILTERED),
     :beads_mirror => (; phantom = "beads", window = 1, absorber = 2.0, mirror_gap = 0.25,
@@ -169,9 +173,8 @@ error_table(case_cell_mirror)
 # models.
 #
 # At this angle too, the vectorial model with two round trips is much more accurate on T
-# than the scalar models and the single round trip. The scalar fixed point sFPSS-S,
-# computed here by Neumann iterations, does no better than SSNP. No converged vectorial
-# solution is computed at this angle.
+# than the scalar models and the single round trip. The converged solutions, scalar and
+# vectorial, are computed by BiCGStab in the reference 1.33 + 0.02i without filter.
 
 case_cell30 = compute(:cell30);
 sample_section(case_cell30; projection = true)
@@ -188,7 +191,7 @@ profiles(case_cell30; which = :T)
 # SSNP and sFPSS-S, are less accurate in p than in s, as expected from their overestimate
 # of the scattering in p, whereas the vectorial model treats both alike.
 
-polarization_table(case_cell30; models = [:BPMt, :T1, :sSN, :S2])
+polarization_table(case_cell30; models = [:BPMt, :T1, :sS, :S2, :S])
 
 #-
 
