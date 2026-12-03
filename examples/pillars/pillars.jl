@@ -85,7 +85,7 @@ shrink(p, z) = isnothing(p.scallop) ? 0.0 : 2scallop_indent(z, p.scallop)
                     T = Float32, rtol = 1e-4, memory = 80, deflation = 40, itmax = 1000)
 
 Numerics of a run: Nx × Nx pixels, nz slices over the height (by default the smallest
-count for which the stiffness value of the paper is at most 0.6), smoothing of the cut
+count for which s = κmax·Δz is at most the constant C of pillars.toml), smoothing of the cut
 pixels (:subpixel, the anisotropic effective permittivity with the curvature correction;
 :staircase, the material at the pixel center), precision, tolerance and memory of
 GMRES-DR. The reference index and the storage step come from pillars.toml.
@@ -94,19 +94,15 @@ function pillar_numerics(p; Nx, nz = nothing, smoothing = :subpixel, T = Float32
                          rtol = 1e-4, memory = 80, deflation = 40, itmax = 1000)
     n = PILLARS["numerics"]
     n0 = complex(n["n0"]...)
-    nz = something(nz, ceil(Int, stiffness(p, Nx, 1, n0) / n["stiffness"]))
+    nz = something(nz, ceil(Int, stiffness(p, Nx, 1) / n["stiffness"]))
     (; Nx, nz, smoothing, T, rtol, memory, deflation, itmax, n0, step = n["step"])
 end
 
 """
-Stiffness value of the paper, κmax·Δz·max|ε − εg|/√(ε·εg), κmax = π·√2/Δx for square
-pixels, εg = Re(n0)², over the air and the pillar.
+Left-hand side s = κmax·Δz of the stiffness condition of the paper, s ≲ C, with
+κmax = π·√2/Δx the largest transverse wavevector of a grid of square pixels.
 """
-function stiffness(p, Nx, nz, n0)
-    εg = real(n0)^2
-    contrast = maximum(e -> abs(e - εg) / sqrt(e * εg), (p.n_air^2, p.n_post^2))
-    π * sqrt(2) * Nx / p.a * (p.h / nz) * contrast
-end
+stiffness(p, Nx, nz) = π * sqrt(2) * Nx / p.a * (p.h / nz)
 
 # ## Permittivity
 

@@ -32,7 +32,8 @@ offset = 0.0
 [numerics]
 n0 = [1.5, 0.01]    # reference index: Rayleigh wavelength of the first orders a·Re(n0)
                     # = 0.9 µm, 1.7 % below λ
-stiffness = 0.6     # nz from the stiffness condition of the paper
+stiffness = 0.3074  # constant C of the stiffness condition κmax·Δz ≤ C, which sets nz;
+                    # this value keeps the slice counts of the runs of the paper
 step = 5            # one stored plane every 5 slices
 
 [fmmax]

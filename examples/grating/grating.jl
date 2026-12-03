@@ -37,7 +37,7 @@ Numerics of a run: pixels per period Nx, slices nz, reference index n0 (the gaug
 to √(n1·n2) by default), shift of the grating in pixels (its walls cut pixels unless the
 groove starts and ends on pixel edges), treatment of the cut pixels (:none, the material
 at the pixel center; :iso, ⟨ε⟩; :aniso, the smoothed tensor), tolerance and largest number
-of iterations of GMRES. nz = 3Nx/2 keeps the stiffness condition of the paper near 0.33.
+of iterations of GMRES. nz = 3Nx/2 keeps the slices well inside the stiffness condition.
 """
 function grid(; Nx = 80, nz = 3Nx ÷ 2, n0 = 1.9494 + 0.05im, shift = 0.0,
               smoothing = :none, rtol = 1e-9, itmax = 300)
@@ -222,22 +222,10 @@ end
 # ## Convergence of the solver
 
 """
-Left-hand side of the stiffness condition of the paper, κmax·Δz·max |ε - εg|/√(ε·εg),
-κmax = π/Δx, εg = Re(n0)², over the materials of the grating.
+Left-hand side s = κmax·Δz of the stiffness condition of the paper, s ≲ C, with
+κmax = π/Δx the largest transverse wavevector of the grid and Δz = h/nz.
 """
-function stiffness(g)
-    εg = real(g.n0)^2
-    contrast = maximum(e -> abs(e - εg) / sqrt(e * εg), (ST["n1"]^2, ST["n2"]^2))
-    π / pixel(g) * ST["h"] / g.nz * contrast
-end
-
-"""
-Largest factor ρ² = tanh²(ln(ε/εg)) by which a round trip multiplies the slow components
-of the error in a material, the law of the TM iterations in the gauge (paper, appendix on
-the conditioning of the round trip).
-"""
-slow_component_factor(g) =
-    maximum(e -> tanh(log(e / real(g.n0)^2))^2, (ST["n1"]^2, ST["n2"]^2))
+stiffness(g) = π / pixel(g) * ST["h"] / g.nz
 
 """Root mean square of a vector."""
 rms(a) = sqrt(sum(abs2, a) / length(a))

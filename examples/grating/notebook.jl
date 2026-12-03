@@ -165,7 +165,7 @@ end
 
 """
 TM: (left) the GMRES iterations of every grid, pixels per period against slices, with
-the stiffness value s = κmax·Δz·max|ε − εg|/√(ε·εg) of the grid under it; (right) the
+the stiffness value s = κmax·Δz of the grid under it; (right) the
 same iterations against s, one line per number of pixels. Crosses: no convergence in
 `itmax` iterations. Red: GMRES declared convergence, but R + T differs from 1 by more
 than 10⁻³ (a wrong result).
@@ -224,13 +224,11 @@ function stiffness_figure(res; itmax)
 end
 
 """
-(left) GMRES iterations against the real part of the reference index n0, TE and TM;
-(right) the factor ρ² = tanh²(ln(ε/εg)) by which a round trip multiplies the slow
-components of the error in each material of the grating, εg = Re(n0)², and the largest
-of the two.
+GMRES iterations against the real part of the reference index n0, TE and TM, with the
+geometric mean √(n1·n2) of the extreme indices of the grating.
 """
 function gauge_figure(res; itmax)
-    fig = Figure(size = (1400, 520))
+    fig = Figure(size = (760, 520))
     ax = Axis(fig[1, 1]; xlabel = "Re(n0)", ylabel = "GMRES iterations", yscale = log10,
               yticks = [5, 10, 20, 50, 100, 300], title = "iterations against the gauge")
     for pol in (:TE, :TM)
@@ -239,25 +237,12 @@ function gauge_figure(res; itmax)
                       color = POL_COLOR[pol], markersize = 10, label = string(pol))
     end
     n_opt = sqrt(ST["n1"] * ST["n2"])
-    vlines!(ax, [n_opt]; color = :gray, linestyle = :dash)
+    vlines!(ax, [n_opt]; color = :gray, linestyle = :dash,
+            label = @sprintf("√(n1·n2) = %.2f", n_opt))
     hlines!(ax, [itmax]; color = :gray70, linestyle = :dot)
     text!(ax, 1.05, itmax; text = "not converged", align = (:left, :bottom), fontsize = 12,
           color = :gray40)
     axislegend(ax; position = :ct)
-    bx = Axis(fig[1, 2]; xlabel = "Re(n0)", ylabel = "ρ²",
-              title = "factor of the slow components, per material")
-    n = range(1.0, 3.8; length = 300)
-    ρ2(e, n) = tanh(log(e / n^2))^2
-    e1, e2 = ST["n1"]^2, ST["n2"]^2
-    lines!(bx, n, ρ2.(e1, n); color = COLORS[3], label = "air (grooves), n = $(ST["n1"])")
-    lines!(bx, n, ρ2.(e2, n); color = COLORS[4], label = "lines, n = $(ST["n2"])")
-    lines!(bx, n, max.(ρ2.(e1, n), ρ2.(e2, n)); color = :black, linewidth = 3,
-           linestyle = :dash, label = "largest of the two")
-    vlines!(bx, [n_opt]; color = :gray, linestyle = :dash)
-    text!(bx, n_opt, 0.95; text = @sprintf(" √(n1·n2) = %.2f", n_opt), fontsize = 13,
-          align = (:left, :top))
-    ylims!(bx, 0, 1)
-    axislegend(bx; position = :rc)
     fig
 end
 
