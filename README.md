@@ -24,6 +24,22 @@ whose results its notebooks reproduce. It generalizes to bidirectional propagati
 unidirectional split-step components of [FluxOptics.jl](https://github.com/anscoil/FluxOptics.jl),
 a library of differentiable optical simulation, into which it is meant to be integrated.
 
+## Accuracy and cost
+
+![Error against computing time of the models of the hierarchy, on phantoms of tomography and on silicon nanopillars](docs/src/assets/overview.png)
+
+*At the top left, the error on the transmitted field of four phantoms of optical
+diffraction tomography against the computing time on the GPU, compared with the Mie
+solution (MSTM). At the bottom left, the same phantoms below a perfect mirror and the
+error on the reflected field, where the BPM and the SSNP make a double pass through the
+sample, as in reflection-mode multislice tomography (rMSBP). Each round trip of FPSS adds
+the next order of reflections. At the top right, the error on the transmission (Jones)
+matrix of a scalloped silicon pillar, the largest difference over its orientations from 0
+to 45°, against the time per orientation, both codes on the same six CPU cores. At the
+bottom right, the time of a solve for one polarization on a random 10×10 supercell of
+pillars, when FPSS starts from the solution of the previous angle of incidence, against
+the angle step. The notebooks 01, 02, 04 and 06 give the details.*
+
 ## The package
 
 Julia 1.12 or later:
