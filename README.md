@@ -2,6 +2,7 @@
 
 [![Documentation](https://img.shields.io/badge/docs-stable-blue.svg)](https://anscoil.github.io/FPSS.jl)
 [![CI](https://github.com/anscoil/FPSS.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/anscoil/FPSS.jl/actions/workflows/CI.yml?query=branch%3Amain)
+[![arXiv](https://img.shields.io/badge/arXiv-2612.06209-b31b1b.svg)](https://arxiv.org/abs/2612.06209)
 
 FPSS.jl is a Julia package for the propagation of optical fields through structures
 sampled in slices, from the beam propagation method to full-wave solutions of Maxwell's
@@ -168,6 +169,25 @@ julia --project=docs docs/make.jl
 builds the documentation in `docs/build/`. The getting-started page is run at each
 build, and the tutorials are rendered from the executed notebooks of
 `examples/notebooks/`.
+
+## Citation
+
+If you use FPSS.jl, please cite the paper:
+
+```bibtex
+@misc{barre2026fpss,
+      title={From the beam propagation method to full-wave vectorial solutions:
+             a fixed-point split-step forward model for optical diffraction tomography and nanophotonics}, 
+      author={Nicolas Barré},
+      year={2026},
+      eprint={2612.06209},
+      archivePrefix={arXiv},
+      primaryClass={physics.optics},
+      doi={10.48550/arXiv.2612.06209}
+}
+```
+
+The archived code of each release is on Zenodo, [doi:10.5281/zenodo.24791777](https://doi.org/10.5281/zenodo.24791777).
 
 ## License
 
